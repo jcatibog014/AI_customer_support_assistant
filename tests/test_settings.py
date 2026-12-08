@@ -65,7 +65,7 @@ def test_the_desk_page_shows_the_model_and_only_admins_change_it(app, admin, age
     agent_client, _ = agent
     page = words(agent_client.get("/settings/desk"))
     assert "Claude model" in page or "Model" in page
-    form = {"action": "desk", "model": "claude-opus-5-5", "draft_effort": "high", "helper_effort": "low",
+    form = {"action": "desk", "desk_name": "Habi Home", "model": "claude-opus-5-5", "draft_effort": "high", "helper_effort": "low",
             "agent_refund_limit": "2,500"}
     assert post(agent_client, "/settings/desk", form).status_code == 403
     admin_client, _ = admin
@@ -75,6 +75,7 @@ def test_the_desk_page_shows_the_model_and_only_admins_change_it(app, admin, age
         desk = main_desk(s)
         assert settings_store.get(s, desk, "draft_effort") == "high"
         assert settings_store.get_int(s, desk, "agent_refund_limit") == 2500
+        assert desk.name == "Habi Home"
     history = words(admin_client.get("/settings/history"))
     assert "Effort for drafts" in history and "Agent refund limit" in history
 

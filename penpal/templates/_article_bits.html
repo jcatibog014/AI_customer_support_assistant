@@ -1,0 +1,5 @@
+{# Small pieces shared by the article pages. #}
+{% macro status_pill(article) %}
+  {%- set kind = {'draft': '', 'live': 'pill-ok', 'changed': 'pill-warn', 'off': 'pill-danger'}[article.status] -%}
+  <span class="pill {{ kind }}">{{ article_status_name(article) }}</span>
+{%- endmacro %}

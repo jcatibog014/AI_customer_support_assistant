@@ -34,6 +34,8 @@ SYSTEM_NAME = "Pen Pal"
 ROLE_CHANGED, SWITCHED_OFF, SWITCHED_ON = "role_changed", "switched_off", "switched_on"
 INVITE_MADE, INVITE_CANCELLED, JOINED = "invite_made", "invite_cancelled", "joined"
 SETTING_CHANGED = "setting_changed"
+# Help articles:
+ARTICLE_PUBLISHED, ARTICLE_UNPUBLISHED, ARTICLE_DELETED = "article_published", "article_unpublished", "article_deleted"
 
 LIMITS = {"actor_name": 80, "verb": 30, "field": 30, "old_value": 200, "new_value": 200, "note": 300}
 

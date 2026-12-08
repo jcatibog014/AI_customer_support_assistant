@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, field, empty %}
+{% from "_icons.html" import icon %}
+{% block title %}Categories - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {{ page_head('Categories', back=url_for('articles.index'), back_label='Help Articles') }}
+  <div class="settings-panel narrow-panel">
+    <section class="card">
+      <h2 class="side-title">The Help Center's Shelves</h2>
+      {% if shelf %}
+        <ul class="category-list">
+          {% for category in shelf %}
+            <li class="category-row">
+              {% if can.can_edit_articles(g.user) %}
+                <form method="post" class="category-form">
+                  {{ csrf() }}<input type="hidden" name="category_id" value="{{ category.id }}">
+                  <input type="text" name="name" value="{{ category.name }}" maxlength="80" required aria-label="Name of {{ category.name }}">
+                  <input type="text" name="description" value="{{ category.description }}" maxlength="200" aria-label="Description of {{ category.name }}" placeholder="A short description">
+                  <span class="muted small">{{ plural(category.articles|length, 'article') }}</span>
+                  <span class="category-buttons">
+                    <button class="button button-small button-quiet" type="submit" name="action" value="rename">Save</button>
+                    <button class="button button-small button-quiet" type="submit" name="action" value="delete" data-confirm="Delete the category “{{ category.name }}”? Its articles stay, without a category.">Delete</button>
+                  </span>
+                </form>
+              {% else %}
+                <strong>{{ category.name }}</strong> <span class="muted small">{{ plural(category.articles|length, 'article') }}</span>
+                {% if category.description %}<p class="muted small">{{ category.description }}</p>{% endif %}
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No categories yet.</p>
+      {% endif %}
+    </section>
+    {% if can.can_edit_articles(g.user) %}
+      <section class="card">
+        <h2 class="side-title">Add a Category</h2>
+        <form method="post" class="stack">
+          {{ csrf() }}<input type="hidden" name="action" value="add">
+          {{ field('name', 'Name', form.get('name', ''), errors.get('name'), attrs='required maxlength="80"') }}
+          {{ field('description', 'Description', form.get('description', ''), hint='Optional, shown in the Help Center', attrs='maxlength="200"') }}
+          <div class="form-actions"><button class="button" type="submit">{{ icon('plus') }} Add the category</button></div>
+        </form>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

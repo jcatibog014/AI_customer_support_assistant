@@ -67,3 +67,11 @@ def can_change_settings(user):
 def can_view_history(user):
     """The desk's history (the audit log): who approved, edited, rejected or sent what."""
     return is_lead(user)
+
+
+# ---------- Help articles ----------
+
+def can_edit_articles(user):
+    """Write, publish, unpublish and delete help articles, and change the categories.
+    Agents read them (and Pen Pal cites them), but what customers read is a Team Lead's call."""
+    return is_lead(user)

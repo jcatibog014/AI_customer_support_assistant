@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, empty, sample_tag, csrf %}
+{% from "_icons.html" import icon %}
+{% from "_article_bits.html" import status_pill %}
+{% block title %}Help Articles - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {% call page_head('Help Articles') %}
+    <a class="button button-quiet" href="{{ url_for('help.index') }}">{{ icon('external') }} View the Help Center</a>
+    <a class="button button-quiet" href="{{ url_for('articles.categories') }}">{{ icon('bookmark') }} Categories</a>
+    {% if can.can_edit_articles(g.user) %}<a class="button" href="{{ url_for('articles.new') }}">{{ icon('plus') }} New article</a>{% endif %}
+  {% endcall %}
+
+  {% if total == 0 %}
+    {% call empty('No Help Articles Yet', 'Help articles answer your customers in the Help Center. Pen Pal also reads them to draft replies, and cites them.') %}
+      {% if can.can_edit_articles(g.user) %}
+        <div class="form-actions start empty-actions">
+          <form method="post" action="{{ url_for('articles.add_samples') }}">{{ csrf() }}
+            <button class="button button-quiet" type="submit">Add the sample articles</button></form>
+          <a class="button" href="{{ url_for('articles.new') }}">{{ icon('plus') }} Write the first one</a>
+        </div>
+      {% endif %}
+    {% endcall %}
+  {% else %}
+    <p class="muted">{{ live_count }} of {{ total }} articles are published in the Help Center. Pen Pal reads only the published ones.</p>
+    <form class="filter-bar" method="get" action="{{ url_for('articles.index') }}" role="search">
+      <input type="search" name="q" value="{{ query }}" placeholder="Find an article" aria-label="Find an article">
+      {% if chosen %}<input type="hidden" name="category" value="{{ chosen }}">{% endif %}
+      <button class="button button-quiet" type="submit">{{ icon('search') }} Find</button>
+    </form>
+    <ul class="tabs" aria-label="Categories">
+      <li><a href="{{ url_for('articles.index', q=query or None) }}"{% if not chosen %} aria-current="page"{% endif %}>All</a></li>
+      {% for category in shelf %}
+        <li><a href="{{ url_for('articles.index', category=category.id, q=query or None) }}"{% if chosen == category.id|string %} aria-current="page"{% endif %}>{{ category.name }}</a></li>
+      {% endfor %}
+    </ul>
+    {% if rows %}
+      <div class="card table-card">
+        <div class="table-wrap">
+          <table class="table article-table">
+            <thead><tr><th>Title</th><th>Category</th><th>Status</th><th class="num">Version</th><th>Updated</th></tr></thead>
+            <tbody>
+              {% for article in rows %}
+                <tr>
+                  <td><a class="row-title" href="{{ url_for('articles.show', article_id=article.id) }}">{{ article.title }}</a>
+                    {% if article.is_sample %} {{ sample_tag() }}{% endif %}</td>
+                  <td>{{ article.category.name if article.category else '—' }}</td>
+                  <td>{{ status_pill(article) }}</td>
+                  <td class="num">{{ article.latest.number if article.latest else '—' }}</td>
+                  <td class="muted">{{ article.updated_at|ago }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% else %}
+      {{ empty('Nothing Found', 'No article matches. Try other words or another category.') }}
+    {% endif %}
+  {% endif %}
+{% endblock %}

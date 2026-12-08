@@ -95,21 +95,24 @@ def create_app(test_config=None):
 
     from . import audit, auth, db, formatting, seed
     from .models import A_ROLE, ROLE_NAMES
-    from .views import home, settings
+    from .views import articles as articles_view
+    from .views import help, home, settings
 
     db.init_app(app)
     auth.init_app(app)
     audit.init_app(app)
     formatting.init_app(app)
     # auth comes first: its before_request (load_user) must run before the others'.
-    for blueprint in (auth.bp, home.bp, settings.bp):
+    for blueprint in (auth.bp, home.bp, articles_view.bp, help.bp, settings.bp):
         app.register_blueprint(blueprint)
 
     from .dates import utcnow
+    from . import articles
+    app.jinja_env.filters["article_summary"] = articles.summary
     app.jinja_env.globals.update(
         APP_NAME=APP_NAME, TAGLINE=TAGLINE, now=utcnow, zip=zip, ROLE_NAMES=ROLE_NAMES, A_ROLE=A_ROLE,
         VIEW_AS_CHOICES=[(role, name.split()[0]) for role, name, _ in seed.PEOPLE],
-        SETTING_NAMES={"model": "Claude model", "draft_effort": "Effort for drafts",
+        SETTING_NAMES={"desk_name": "Shop name", "model": "Claude model", "draft_effort": "Effort for drafts",
                        "helper_effort": "Effort for helpers", "agent_refund_limit": "Agent refund limit"},
         has_page=lambda endpoint: endpoint in app.view_functions)
 

@@ -4,7 +4,9 @@
       ├──< invites              (one-time links that add a team member with a role)
       ├──< settings             (the desk's choices: Claude model, effort, refund limit...)
       ├──< usage_ledger         (what every paid Claude or Voyage call cost)
-      └──< audit_events         (the history: append-only, each line chained to the one before)
+      ├──< audit_events         (the history: append-only, each line chained to the one before)
+      ├──< article_categories ──< articles ──< article_versions
+      │                          (help articles: a working copy, and every published text)
 
 Later stages add the help articles, the shop's customers and orders, tickets,
 drafts with their tool calls, and the evaluation suite. Customers never have
@@ -197,3 +199,92 @@ class AuditEvent(Base):
     hash: Mapped[str] = mapped_column(String(64))
 
     actor: Mapped[User | None] = relationship()
+
+
+# ---------- Help articles (stage 2) ----------
+
+class ArticleCategory(Base):
+    """A shelf of the Help Center: "Returns and Refunds", "Payments"..."""
+    __tablename__ = "article_categories"
+    __table_args__ = (UniqueConstraint("desk_id", "slug"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"))
+    slug: Mapped[str] = mapped_column(String(80))
+    name: Mapped[str] = mapped_column(String(80))
+    description: Mapped[str] = mapped_column(String(200), default="")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+    articles: Mapped[list["Article"]] = relationship(back_populates="category", order_by="Article.title")
+
+
+class Article(Base):
+    """A help article. `title` and `body` are the WORKING COPY that the team edits.
+
+    Customers (the Help Center) and Pen Pal's search see only what was PUBLISHED:
+    the newest ArticleVersion, and only while `is_live`. So an edit is safe until
+    someone presses Publish, and every published text is kept.
+
+    The body is simple Markdown: "## Heading" lines, "- " or "1. " lists, **bold**
+    and [links](https://...), blocks separated by one blank line (articles.render).
+    The slug never changes after the article is made: links and citations keep working.
+    """
+    __tablename__ = "articles"
+    __table_args__ = (UniqueConstraint("desk_id", "slug"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"))
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("article_categories.id", ondelete="SET NULL"),
+                                                    index=True)
+    slug: Mapped[str] = mapped_column(String(100))
+    title: Mapped[str] = mapped_column(String(150))
+    body: Mapped[str] = mapped_column(Text, default="")
+    is_live: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    is_sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+
+    category: Mapped[ArticleCategory | None] = relationship(back_populates="articles")
+    updated_by: Mapped[User | None] = relationship()
+    versions: Mapped[list["ArticleVersion"]] = relationship(
+        back_populates="article", order_by="ArticleVersion.number.desc()",
+        cascade="all, delete-orphan", passive_deletes=True)
+
+    @property
+    def latest(self):
+        """The newest published version, or None for a draft that was never published."""
+        return self.versions[0] if self.versions else None
+
+    @property
+    def has_changes(self):
+        """The working copy differs from what is published."""
+        latest = self.latest
+        return latest is None or latest.title != self.title or latest.body != self.body
+
+    @property
+    def status(self):
+        """draft (never published), live, changed (live, with edits not published yet), or off."""
+        if self.latest is None:
+            return "draft"
+        if not self.is_live:
+            return "off"
+        return "changed" if self.has_changes else "live"
+
+
+class ArticleVersion(Base):
+    """One published text of an article: kept forever, numbered 1, 2, 3..."""
+    __tablename__ = "article_versions"
+    __table_args__ = (UniqueConstraint("article_id", "number"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    article_id: Mapped[int] = mapped_column(ForeignKey("articles.id", ondelete="CASCADE"))
+    number: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(150))
+    body: Mapped[str] = mapped_column(Text)
+    note: Mapped[str] = mapped_column(String(200), default="")
+    published_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    published_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    article: Mapped[Article] = relationship(back_populates="versions")
+    published_by: Mapped[User | None] = relationship()

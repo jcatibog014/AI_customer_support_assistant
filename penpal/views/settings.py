@@ -2,7 +2,7 @@
 
     Account          your name, password, recovery code, log out
     Preferences      time zone and theme
-    Desk             the Claude model, effort levels, the agent refund limit (Admins change them)
+    Desk             the shop's name, the Claude model, effort levels, the agent refund limit (Admins change them)
     Team             people, roles, invite links (Admins)
     History          who did what, with the hash chain checked (Team Leads and Admins)
     Usage            your drafts today, and what the desk has spent
@@ -152,6 +152,9 @@ def act():
     if action == "desk":
         auth.require(can.can_change_settings(user), "Only an Admin can change the desk's settings.")
         form = request.form
+        desk_name = auth.clean_name(form.get("desk_name", ""))
+        if not desk_name or len(desk_name) > 80:
+            errors["desk_name"] = "Give the shop a name of at most 80 characters."
         model = form.get("model", "")
         if model not in pricing.MODELS:
             errors["model"] = "Choose a model from the list."
@@ -166,6 +169,9 @@ def act():
             errors["agent_refund_limit"] = f"Use a whole number of pesos from 0 to {REFUND_LIMIT_MAX:,}."
         if errors:
             return show("desk", errors, form, 400)
+        if desk_name != g.desk.name:
+            audit.log(s, g.desk.id, user, audit.SETTING_CHANGED, now, field="desk_name", old=g.desk.name, new=desk_name)
+            g.desk.name = desk_name
         for key, value in (("model", model), ("draft_effort", form["draft_effort"]),
                            ("helper_effort", form["helper_effort"]), ("agent_refund_limit", limit)):
             old = settings_store.get(s, g.desk, key)

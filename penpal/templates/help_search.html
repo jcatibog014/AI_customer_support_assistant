@@ -1,0 +1,22 @@
+{% extends "help_base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ query or 'Search' }} - {{ g.desk.name }} Help Center{% endblock %}
+{% block help_content %}
+  <nav class="crumbs" aria-label="Breadcrumbs"><a href="{{ url_for('help.index') }}">Help Center</a> <span aria-hidden="true">/</span> <span>Search</span></nav>
+  <h1>{% if query %}Results for “{{ query }}”{% else %}Search{% endif %}</h1>
+  {% if found %}
+    <ol class="help-results">
+      {% for hit in found %}
+        <li class="card">
+          <h2><a href="{{ url_for('help.article', slug=hit.article.slug) }}">{{ hit.article.latest.title }}</a></h2>
+          {% if hit.article.category %}<p class="muted small">{{ hit.article.category.name }}</p>{% endif %}
+          <p>{{ hit.snippet }}</p>
+        </li>
+      {% endfor %}
+    </ol>
+  {% elif query %}
+    <p class="muted">No article matches “{{ query }}”. Try fewer or other words{% if has_page('contact.new') %}, or contact us{% endif %}.</p>
+  {% else %}
+    <p class="muted">Type what you are looking for in the search box.</p>
+  {% endif %}
+{% endblock %}

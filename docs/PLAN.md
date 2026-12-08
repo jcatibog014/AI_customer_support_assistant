@@ -221,7 +221,7 @@ No new dependencies beyond Footnote's (`anthropic`, `voyageai`, `numpy`, `pydant
 | Stage | Status |
 |---|---|
 | 1. Setup | Done: the base (desks, roles, invites, Settings, history chain, limits, ledger), the Red pen clipboard look, the logo and icons, Try Demo with View As |
-| 2. Help Articles and the Help Center | |
+| 2. Help Articles and the Help Center | Done: articles with a working copy and numbered published versions, categories, restore, the public Help Center with word search, 21 Habi Home sample articles |
 | 3. Retrieval | |
 | 4. Shop and Tickets | |
 | 5. Tools and the Loop | |
@@ -235,3 +235,4 @@ No new dependencies beyond Footnote's (`anthropic`, `voyageai`, `numpy`, `pydant
 ## Where the Build Differs
 
 - **Stage 1.** Footnote is now called **Page Turner** (package `page_turner`); the port reads it from `origin/main`, never from its working folder. The demo visitor, Rina Cruz, is a **Team Lead** (not an Agent), so the first demo page can show every part a reviewer uses; View As switches to Paolo (Agent) or Liza (Admin).
+- **Stage 2.** The Help Center's search matches words for now (`articles.word_search`); stage 3 points `help.search` at the hybrid retrieval. An empty real desk gets an "Add the sample articles" button, so the owner can try Pen Pal on the Habi Home shelf. Settings > Desk gained the shop's name, shown on top of the Help Center.

@@ -31,9 +31,35 @@ Use **View As** at the bottom of the menu to be another person on the team: Paol
 
 Customers have no account. They write through the Help Center, by email, or in Ticket Tock.
 
+## Help Articles
+
+Help articles answer customers. Pen Pal also reads them to write its drafts, and shows which article each fact came from.
+
+![The help articles](docs/screenshots/articles.png)
+
+You write an article in simple text: `## Heading`, `- list item`, `**bold**`. **Save draft** keeps your changes private. **Publish** makes a new version that customers (and Pen Pal) see. Every published version is kept, so you can look back and restore an old one.
+
+![An article with changes that are not published yet](docs/screenshots/article.png)
+
+![Writing an article](docs/screenshots/article-edit.png)
+
+Team Leads and Admins write and publish articles. Agents read them.
+
+## The Help Center
+
+Customers read the published articles in the Help Center. They don't need to log in. They can search, or open a category.
+
+![The Help Center](docs/screenshots/help-center.png)
+
+![An article in the Help Center](docs/screenshots/help-article.png)
+
+![Search in the Help Center](docs/screenshots/help-search.png)
+
+The demo has 21 sample articles for Habi Home: shipping, returns, refunds, payments, care and accounts. On your own desk, an empty Help Articles page has a button to add them.
+
 ## Settings
 
-An Admin chooses the Claude model, how hard Claude thinks (effort), and the biggest refund an Agent may approve alone.
+An Admin chooses the shop's name, the Claude model, how hard Claude thinks (effort), and the biggest refund an Agent may approve alone.
 
 ![Settings: the desk](docs/screenshots/settings-desk.png)
 
@@ -49,9 +75,15 @@ Pen Pal follows your device's dark mode. You can also choose Light or Dark in Se
 
 ![Home in dark mode](docs/screenshots/home-dark.png)
 
+![An article in dark mode](docs/screenshots/help-article-dark.png)
+
 Every page works on a phone.
 
 ![Home on a phone](docs/screenshots/phone-home.png)
+
+![The Help Center on a phone](docs/screenshots/phone-help-center.png)
+
+![The help articles on a phone](docs/screenshots/phone-articles.png)
 
 ## Run It on Your PC
 
@@ -78,7 +110,7 @@ python -m venv .venv
 | SQLAlchemy, Alembic | The database (SQLite on your PC, PostgreSQL on the live site) |
 | Claude (Anthropic API) | Reads questions, calls tools, writes drafts |
 | Voyage AI | Turns help articles into numbers, to find the right parts |
-| pytest | The tests (77 of them) |
+| pytest | The tests (99 of them) |
 
 ## Tests
 

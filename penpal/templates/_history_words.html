@@ -7,5 +7,8 @@
 {%- elif v == 'switched_off' -%}switched off {{ line.note }}'s account.
 {%- elif v == 'switched_on' -%}switched {{ line.note }}'s account back on.
 {%- elif v == 'setting_changed' -%}changed the setting “{{ SETTING_NAMES.get(line.field, line.field) }}” from {{ line.old_value }} to {{ line.new_value }}.
+{%- elif v == 'article_published' -%}published version {{ line.new_value }} of the article “{{ line.note }}”.
+{%- elif v == 'article_unpublished' -%}took the article “{{ line.note }}” off the Help Center.
+{%- elif v == 'article_deleted' -%}deleted the article “{{ line.note }}”.
 {%- else -%}{{ line.verb.replace('_', ' ') }}{% if line.note %}: {{ line.note }}{% endif %}.
 {%- endif -%}

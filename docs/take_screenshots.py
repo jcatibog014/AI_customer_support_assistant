@@ -53,6 +53,12 @@ def try_demo(page):
     close_toasts(page)
 
 
+def open_article(page, title):
+    go(page, "/articles")
+    page.click(f".article-table a:has-text('{title}')")
+    page.wait_for_load_state("networkidle")
+
+
 def view_as(page, role):
     with page.expect_navigation():
         page.select_option(".view-as select", role)  # app.js sends the form at once
@@ -71,6 +77,22 @@ def main():
         try_demo(page)
         go(page, "/home")
         shot(page, "home")
+        # Help articles: the list, one with changes not published yet, and the editor.
+        go(page, "/articles")
+        shot(page, "articles")
+        open_article(page, "Gift Wrapping and Messages")
+        shot(page, "article")
+        page.click(".head-actions a:has-text('Edit')")
+        page.wait_for_load_state("networkidle")
+        shot(page, "article-edit")
+        # The public Help Center: the front page, an article, a search.
+        go(page, "/help")
+        shot(page, "help-center")
+        go(page, "/help/a/our-return-policy")
+        shot(page, "help-article")
+        go(page, "/help/search?q=How+long+does+a+GCash+refund+take%3F")
+        shot(page, "help-search")
+        go(page, "/home")
         view_as(page, "admin")
         go(page, "/settings/desk")
         shot(page, "settings-desk")
@@ -82,12 +104,18 @@ def main():
         try_demo(dark)
         go(dark, "/home")
         shot(dark, "home-dark")
+        go(dark, "/help/a/our-return-policy")
+        shot(dark, "help-article-dark")
         dark.close()
 
         phone = browser.new_page(viewport=PHONE, color_scheme="light", has_touch=True, is_mobile=True, device_scale_factor=2)
         try_demo(phone)
         go(phone, "/home")
         shot(phone, "phone-home")
+        go(phone, "/help")
+        shot(phone, "phone-help-center")
+        go(phone, "/articles")
+        shot(phone, "phone-articles")
         phone.close()
         browser.close()
 

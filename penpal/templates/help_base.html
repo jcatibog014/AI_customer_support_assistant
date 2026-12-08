@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{# The customers' side: no menu, the shop's name on top, a search box everywhere. #}
+{% block body_class %}help-page{% endblock %}
+{% block layout %}
+  {% if g.user %}
+    <p class="team-bar">{{ icon('eye', 16) }} <span>You are seeing the public Help Center{% if g.user.is_demo %} of your demo desk{% endif %}.</span>
+      <a href="{{ url_for('articles.index') }}">Back to {{ APP_NAME }}</a></p>
+  {% endif %}
+  <header class="help-top">
+    <div class="help-top-inner">
+      <a class="help-brand" href="{{ url_for('help.index') }}"><span class="help-shop">{{ g.desk.name }}</span> <span class="help-word">Help Center</span></a>
+      {% block top_search %}
+      <form class="help-search help-search-small" method="get" action="{{ url_for('help.search_page') }}" role="search">
+        <input type="search" name="q" value="{{ query or '' }}" placeholder="Search for answers" aria-label="Search for answers">
+        <button class="button button-quiet" type="submit" aria-label="Search">{{ icon('search') }}</button>
+      </form>
+      {% endblock %}
+    </div>
+  </header>
+  <main id="main" class="help-main">
+    {% block help_content %}{% endblock %}
+    {% block still_need_help %}
+      <section class="card still-help">
+        <h2>Still Need Help?</h2>
+        {% if has_page('contact.new') %}
+          <p>Write to our team. You get a private link to follow your question.</p>
+          <a class="button" href="{{ url_for('contact.new') }}">{{ icon('send') }} Contact us</a>
+        {% else %}
+          <p>Our team replies within 1 business day.</p>
+        {% endif %}
+      </section>
+    {% endblock %}
+  </main>
+  <footer class="help-foot"><span>{{ g.desk.name }}</span> <span class="muted">&middot; Answers checked by people, drafted with {{ APP_NAME }}</span></footer>
+{% endblock %}

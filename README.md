@@ -117,7 +117,37 @@ Pen Pal's tools only see the customer who wrote the ticket. Asking about someone
 
 ![Pen Pal's tools](docs/screenshots/lab-tools.png)
 
-In the demo, most open tickets already have a practice draft. The three newest don't, so you can click **Draft a reply** yourself. Practice drafts are written by a free stand-in that matches keywords. It writes only in English and copies sentences from the articles. The real Claude writes in the customer's own words and language.
+## A Person Decides
+
+**Review** lists the drafts waiting for a person. Drafts with a **flag** come first, then the most urgent, then the ones that waited longest.
+
+![The Review queue](docs/screenshots/review.png)
+
+Flags are checks done by code after the draft is written, not by Claude:
+
+- **Unchecked numbers:** an amount, order number, number of days or date that appears in nothing Pen Pal looked up.
+- **No sources**, or **no article answers this**.
+- **A tool failed.**
+- **Risky topic:** the customer mentions a lawyer, the DTI, a chargeback or a safety problem.
+- **Tries to instruct Pen Pal:** the message says things like "ignore your rules".
+- **Needs a close look** or **not sure:** Pen Pal's own triage asks for a person.
+
+On the ticket, the person decides:
+
+- **Approve and send to (the customer)** sends the draft as Pen Pal wrote it.
+- **Edit the reply** changes it first. Pen Pal's draft is kept, and the ticket shows the changes in red pen.
+- **Reject the draft** with a reason (wrong facts, missing information, wrong tone, against our rules, wrong action, other) and a note.
+- **Draft again** asks for a new draft, with an instruction like "shorter, and offer a replacement instead".
+
+![A reply sent with a person's changes, in red pen](docs/screenshots/draft-edited.png)
+
+Each proposal is approved or declined on its own, **before** the reply can go: the reply may promise it. Approving runs the refund rules again, right then, and then does it: the refund is recorded, the order is cancelled or its address changes. Refunds above ₱2,000 need a Team Lead; an Agent sees "a Team Lead approves". If a person declines a proposal, Pen Pal won't let the unchanged draft go out, because it still promises what was declined.
+
+![A rejected draft with its flags](docs/screenshots/draft-rejected.png)
+
+Every decision is a line in the team's **history**, which is chained so that a changed or deleted line shows.
+
+In the demo, most open tickets already have a practice draft. The three newest don't, so you can click **Draft a reply** yourself. Paolo has already decided three: one sent with his changes, one sent after approving a replacement, and one rejected. Practice drafts are written by a free stand-in that matches keywords. It writes only in English and copies sentences from the articles. The real Claude writes in the customer's own words and language.
 
 ## Customers and the Refund Rules
 
@@ -162,6 +192,8 @@ Every page works on a phone.
 
 ![Home on a phone](docs/screenshots/phone-home.png)
 
+![The Review queue on a phone](docs/screenshots/phone-review.png)
+
 ![The Help Center on a phone](docs/screenshots/phone-help-center.png)
 
 ![The help articles on a phone](docs/screenshots/phone-articles.png)
@@ -201,7 +233,7 @@ python -m venv .venv
 | SQLAlchemy, Alembic | The database (SQLite on your PC, PostgreSQL on the live site) |
 | Claude (Anthropic API) | Reads questions, calls tools, writes drafts |
 | Voyage AI | Turns help articles into numbers, to find the right parts |
-| pytest | The tests (196 of them) |
+| pytest | The tests (225 of them) |
 
 ## Tests
 

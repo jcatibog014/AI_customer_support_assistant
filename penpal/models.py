@@ -10,8 +10,9 @@
       ├──< chunks               (the passages of each published version, with vectors, for search)
       ├──< customers ──< orders ──< order_items, shipments, refunds   (the shop, read by the tools)
       └──< tickets ──< ticket_messages   (questions from Contact Us, email and Ticket Tock)
-                 └──< drafts ──< tool_calls, draft_citations, proposed_actions
-                                 (Pen Pal's drafts: what it looked up, what it cited, what it proposes)
+                 └──< drafts ──< tool_calls, draft_citations, proposed_actions, reviews
+                                 (Pen Pal's drafts: what it looked up, what it cited, what it proposes,
+                                  and what a person decided)
 
 Later stages add the help articles, the shop's customers and orders, tickets,
 drafts with their tool calls, and the evaluation suite. Customers never have
@@ -484,11 +485,14 @@ class TicketMessage(Base):
 class Draft(Base):
     """One run of Pen Pal on a ticket: the reply it wrote, and how it got there.
 
-    status: queued, running, ready (a draft to review), failed (`error` says why).
+    status: queued, running, ready (a draft to review), failed (`error` says why),
+    sent (a person approved it, maybe edited), rejected, replaced (someone asked
+    for a new draft before deciding).
     `content` is the final turn's content blocks as Claude sent them (text with
     citations); `text` is the reply's words; `blocks` is the text cut where the
     citations go: [{"text": ..., "cites": [1, 2]}], numbers of DraftCitation rows.
-    `triage` is what set_triage said. `flags` (stage 6) are what code noticed.
+    `triage` is what set_triage said. `flags` are what code noticed (flags.py):
+    [{"kind": "no_sources", "text": "..."}].
     """
     __tablename__ = "drafts"
 
@@ -528,6 +532,8 @@ class Draft(Base):
                                                             cascade="all, delete-orphan", passive_deletes=True)
     actions: Mapped[list["ProposedAction"]] = relationship(back_populates="draft", order_by="ProposedAction.id",
                                                            cascade="all, delete-orphan", passive_deletes=True)
+    review: Mapped["Review | None"] = relationship(back_populates="draft", uselist=False,
+                                                   cascade="all, delete-orphan", passive_deletes=True)
 
     @property
     def seconds(self):
@@ -596,3 +602,30 @@ class ProposedAction(Base):
     draft: Mapped[Draft] = relationship(back_populates="actions")
     ticket: Mapped[Ticket] = relationship()
     decided_by: Mapped[User | None] = relationship()
+
+
+class Review(Base):
+    """What a person decided about a draft. One per draft.
+
+    decision: approved (sent as Pen Pal wrote it), edited (changed, then sent), rejected.
+    `final_text` is what the customer got (empty when rejected); `changed` is how much
+    of the draft's words the person changed, 0 to 100. `reason` (rejected only):
+    wrong_facts, missing_info, wrong_tone, against_policy, wrong_action, other.
+    """
+    __tablename__ = "reviews"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"), index=True)
+    draft_id: Mapped[int] = mapped_column(ForeignKey("drafts.id", ondelete="CASCADE"), unique=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    message_id: Mapped[int | None] = mapped_column(ForeignKey("ticket_messages.id", ondelete="SET NULL"), index=True)
+    decision: Mapped[str] = mapped_column(String(10))
+    reason: Mapped[str] = mapped_column(String(20), default="")
+    note: Mapped[str] = mapped_column(String(500), default="")
+    final_text: Mapped[str] = mapped_column(Text, default="")
+    changed: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    draft: Mapped[Draft] = relationship(back_populates="review")
+    user: Mapped[User | None] = relationship()

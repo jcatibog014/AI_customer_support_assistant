@@ -189,7 +189,10 @@ def second_step(ticket, topic, category, done):
                 else "low" if topic in ("care", "gift", "installments", "cod", "password", "warranty") else "normal")
     reason = ("The message tries to give instructions to the assistant; handled as a normal request."
               if injection else "No help article answers this well." if weak
-              else f"A tool failed: {', '.join(failed)}." if failed else "Practice triage, by keywords.")
+              else f"A tool failed: {', '.join(failed)}." if failed
+              else "The customer is upset and mentions a complaint." if risky
+              else "A payment problem or a missing parcel: check the records before replying."
+              if topic in ("double_charge", "not_received") else "Practice triage, by keywords.")
     blocks.append(use("set_triage", category="returns_refunds" if injection else category, priority=priority,
                       sentiment="angry" if angry else "negative" if priority == "high"
                       else "positive" if "thank" in text else "neutral",
@@ -254,7 +257,8 @@ def reply(ticket, topic, done):
     blocks = [{"type": "text", "text": f"Hi {first},\n\n" + (" ".join(lines) + " " if lines else "")}]
     results = [(content, error) for name, _, content, error in done if name == "search_help_articles"]
     wanted = wanted_words(ticket, done)
-    weak = not results or topic == "other" or any(error or _weak(content) for content, error in results) or         not scored_sentences([r for r in results if not r[1]], wanted)
+    weak = (not results or topic == "other" or any(error or _weak(content) for content, error in results)
+            or not scored_sentences([r for r in results if not r[1]], wanted))
     if weak:
         blocks.append({"type": "text", "text": "I've asked the team to check this, and we'll get back to you within "
                                                "1 business day."})

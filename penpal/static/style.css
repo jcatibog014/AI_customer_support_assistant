@@ -579,7 +579,7 @@ mark { background: var(--highlight); color: var(--ink); padding: 0 .1em; border-
 .ticket-facts { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin: -.5rem 0 1.25rem; }
 .ticket-layout { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 64rem) { .ticket-layout { grid-template-columns: minmax(0, 1fr) 20rem; } }
-.ticket-main-column, .ticket-side { display: grid; gap: 1rem; min-width: 0; }
+.ticket-main-column, .ticket-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
 .ticket-main-column > .card, .ticket-side > .card, .ticket-main-column .card + .card { margin-top: 0; }
 .thread { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
 .letter { background: var(--surface); border: 1px solid var(--rule); border-left: 4px solid var(--card-rule);
@@ -630,9 +630,35 @@ mark { background: var(--highlight); color: var(--ink); padding: 0 .1em; border-
 .source-list li { display: grid; gap: .2rem; justify-items: start; }
 .source-list li:target { background: var(--highlight); margin: -.3rem -.5rem; padding: .3rem .5rem; border-radius: var(--radius); }
 .cited { color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
-.action-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
-.action-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; }
-.action-why { flex-basis: 100%; }
+.action-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.action-row { display: grid; gap: .3rem; }
+.action-row > p { margin: 0; }
+.action-what { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; }
+.action-note { color: var(--muted); }
+.action-decide { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.action-decide input { flex: 1 1 12rem; min-width: 0; }
+/* What code noticed: red-pen notes in the margin. */
+.flag-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.flag { display: flex; align-items: flex-start; gap: .45rem; padding: .45rem .65rem; font-size: .9rem; overflow-wrap: anywhere;
+        border-left: 3px solid var(--pen); background: var(--pen-soft); border-radius: 0 var(--radius) var(--radius) 0; }
+.flag svg { flex: none; margin-top: .15rem; color: var(--pen-ink); }
+/* Deciding: edit, reject, draft again, and the main button last. */
+.decide { display: grid; gap: .7rem; padding-top: .9rem; border-top: 1px dashed var(--rule); }
+.decide > * { margin: 0; }
+.decide-more summary { cursor: pointer; font-weight: 600; }
+.decide-more summary span { display: inline-flex; align-items: center; gap: .4rem; }
+.decide-more[open] summary { margin-bottom: .6rem; }
+.decide-more textarea { max-width: none; }
+/* An edited reply: Pen Pal's words crossed out, the person's in red pen. */
+.pen-diff del { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--pen); }
+.pen-diff ins { color: var(--pen-ink); text-decoration: underline; text-decoration-color: var(--pen); text-underline-offset: .18em; }
+/* The Review queue */
+.review-marks { list-style: none; margin: .45rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem; }
+.flag-chip, .action-chip { display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .55rem; border-radius: 999px;
+                           font-size: .8rem; font-weight: 600; }
+.flag-chip { background: var(--pen-soft); color: var(--pen-ink); }
+.action-chip { background: var(--warn-soft); color: var(--warn); }
+.list-foot { margin: .75rem 0 0; }
 .timeline summary { cursor: pointer; font-weight: 600; }
 .timeline[open] summary { margin-bottom: .6rem; }
 .timeline-list { list-style: none; margin: 0 0 .6rem; padding: 0; display: grid; gap: .5rem; }
@@ -642,7 +668,8 @@ mark { background: var(--highlight); color: var(--ink); padding: 0 .1em; border-
 .timeline-step { width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center; font-family: var(--mono);
                  font-size: .8rem; background: var(--surface-2); border: 1px solid var(--rule); }
 .timeline-main > p { margin: 0; }
-.timeline-name { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; font-weight: 600; }
+.timeline-name { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; font-weight: 600; overflow-wrap: anywhere; }
+.timeline-name .mono { min-width: 0; }
 .timeline-input { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
 .timeline-output { font-size: .9rem; overflow-wrap: anywhere; }
 .prose-note p { margin: 0 0 .6rem; max-width: 60rem; }

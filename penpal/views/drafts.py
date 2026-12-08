@@ -2,14 +2,16 @@
 
 "Draft a reply" saves a queued Draft and runs the tool loop in the background
 (assistant.py). The ticket page shows the newest draft: while it runs, the page
-reloads itself every 2 seconds (a <meta> refresh: no JavaScript needed). Approving,
-editing and sending come in stage 6.
+reloads itself every 2 seconds (a <meta> refresh: no JavaScript needed). The forms to
+send, edit, reject and decide proposals post to views/review.py.
 """
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
+from sqlalchemy import select
 
-from .. import assistant, auth, budget, db, tickets
+from .. import assistant, auth, budget, db, flags, review, tickets
 from .. import permissions as can
 from ..dates import utcnow
+from ..models import Review
 from . import tickets as tickets_view
 
 bp = Blueprint("drafts", __name__)
@@ -24,8 +26,16 @@ LANGUAGE_NAMES = {"en": "English", "fil": "Filipino", "taglish": "Taglish", "oth
 
 def panel_values(s, ticket):
     draft = assistant.latest(s, ticket)
+    result = draft.review if draft is not None else None
+    reviews = s.scalars(select(Review).where(Review.ticket_id == ticket.id, Review.message_id.is_not(None))).all()
     return {"draft": draft, "draft_running": assistant.is_running(draft), "action_names": ACTION_NAMES,
-            "category_names": CATEGORY_NAMES, "language_names": LANGUAGE_NAMES}
+            "category_names": CATEGORY_NAMES, "language_names": LANGUAGE_NAMES, "flag_names": flags.KINDS,
+            "reasons": review.REASONS, "decision_names": review.DECISION_NAMES,
+            "needs_lead": lambda action: review.needs_lead(s, g.desk, action),
+            "refund_limit": review.limit_centavos(s, g.desk),
+            "wrote_again": draft is not None and draft.status == "ready" and review.wrote_again(draft),
+            "diff": review.diff(draft.text, result.final_text) if result and result.decision == "edited" else [],
+            "drafted": {item.message_id: item for item in reviews}}
 
 
 if ("_draft_panel.html", panel_values) not in tickets_view.side_cards:

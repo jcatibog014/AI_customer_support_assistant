@@ -82,3 +82,14 @@ def can_edit_articles(user):
 def can_draft(user):
     """Ask Pen Pal for a draft. Anyone on the team: drafting sends nothing."""
     return is_agent(user)
+
+
+def can_review(user):
+    """Send a draft (as written or edited), reject it, decline Pen Pal's proposals."""
+    return is_agent(user)
+
+
+def can_approve_action(user, needs_lead):
+    """Approve one of Pen Pal's proposals. Refunds and cancellations above the agent limit
+    (review.needs_lead) need a Team Lead; the rest, anyone on the team."""
+    return is_lead(user) if needs_lead else is_agent(user)

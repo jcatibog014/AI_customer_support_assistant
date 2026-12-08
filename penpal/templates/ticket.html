@@ -26,7 +26,7 @@
         {% for message in ticket.messages %}
           <li class="letter letter-{{ {'customer': 'them', 'reply': 'us', 'note': 'note'}[message.kind] }}">
             <p class="letter-head"><strong>{{ message.author_name }}</strong>
-              {% if message.kind == 'note' %}<span class="pill pill-warn">Note for the team</span>{% elif message.kind == 'reply' %}<span class="pill pill-ok">Sent</span>{% endif %}
+              {% if message.kind == 'note' %}<span class="pill pill-warn">Note for the team</span>{% elif message.kind == 'reply' %}<span class="pill pill-ok">Sent</span>{% if drafted and drafted.get(message.id) %}<span class="pill" title="Pen Pal drafted it; a person checked it before it went out.">{{ 'Pen Pal draft, edited' if drafted[message.id].decision == 'edited' else 'Pen Pal draft' }}</span>{% endif %}{% endif %}
               <span class="muted small">{{ message.created_at|when }}</span></p>
             <div class="letter-body">{{ message.body }}</div>
           </li>

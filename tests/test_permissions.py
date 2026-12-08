@@ -19,10 +19,14 @@ RULES = [
     (can.can_manage_team,    False, False, True),
     (can.can_change_settings, False, False, True),
     (can.can_view_history,   False, True,  True),
+    (can.can_draft,          True,  True,  True),
+    (can.can_review,         True,  True,  True),
+    (lambda user: can.can_approve_action(user, False), True, True, True),
+    (lambda user: can.can_approve_action(user, True), False, True, True),
 ]
 
 
-@pytest.mark.parametrize("rule, agent, lead, admin", RULES, ids=[rule.__name__ for rule, *_ in RULES])
+@pytest.mark.parametrize("rule, agent, lead, admin", RULES, ids=[rule.__name__ for rule, *_ in RULES[:-2]] + ["small_action", "big_action"])
 def test_each_role(rule, agent, lead, admin):
     assert [rule(person(role)) for role in (AGENT, LEAD, ADMIN)] == [agent, lead, admin]
 

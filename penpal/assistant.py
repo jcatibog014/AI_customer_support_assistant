@@ -36,7 +36,7 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from . import budget, db, llm, settings_store, tools
+from . import budget, db, flags, llm, settings_store, tools
 from .dates import to_zone, utcnow
 from .models import Desk, Draft, DraftCitation, Ticket, ToolCall
 
@@ -120,6 +120,8 @@ def start(app, s, desk, ticket, user, moment, instruction=""):
     """Ask for a draft (the button). Checks the budget, saves a queued draft, runs it in the
     background. Raises budget.OverBudget. Commits."""
     budget.check_draft(s, app, user, moment)
+    for older in s.scalars(select(Draft).where(Draft.ticket_id == ticket.id, Draft.status == "ready")):
+        older.status = "replaced"  # its proposals are never decided now: only the newest draft can be sent
     draft = new_draft(s, app, desk, ticket, user, moment, instruction)
     s.commit()
     launch(app, draft.id)
@@ -166,7 +168,7 @@ def run(s, app, draft, client, save=None):
     system = system_prompt(s, desk, draft.prompt_version)
     definitions = tools.definitions()
     messages = [{"role": "user", "content": ticket_message(ticket, moment, draft.instruction)}]
-    final, nudged = None, False
+    final, nudged, failed = None, False, []
     try:
         for number in range(1, MAX_STEPS + 1):
             draft.steps, draft.progress = number, f"Step {number}: thinking"
@@ -181,6 +183,8 @@ def run(s, app, draft, client, save=None):
                 results = []
                 for block in uses:
                     output, ms = tools.run(ctx, block["name"], block.get("input"))
+                    if output.is_error:
+                        failed.append(block["name"])
                     s.add(ToolCall(draft_id=draft.id, step=number, name=block["name"][:60],
                                    input=block.get("input") or {}, output=output.summary[:2000],
                                    is_error=output.is_error, ms=ms, created_at=utcnow()))
@@ -213,6 +217,7 @@ def run(s, app, draft, client, save=None):
         s.add(DraftCitation(draft_id=draft.id, number=number, source=source[:300], article_id=chunk.article_id,
                             title=chunk.article.title[:300], cited_text=" … ".join(cited)))
     draft.triage = ctx.triage or {}
+    draft.flags = flags.check(draft.text, draft.triage, ticket, messages, failed, bool(citations), ctx.weak_search)
     draft.status, draft.progress, draft.finished_at = "ready", "", utcnow()
     if draft.cost_micros:
         budget.record(s, desk.id, draft.created_by, "claude", "draft", draft.cost_micros, draft.finished_at)
@@ -285,8 +290,10 @@ def init_app(app):
     import click
 
     from . import seed
-    if fill_demo not in seed.fillers:
-        seed.fillers.append(fill_demo)
+    from . import review
+    for filler in (fill_demo, review.fill_demo):  # in this order: Paolo decides drafts made just before
+        if filler not in seed.fillers:
+            seed.fillers.append(filler)
 
     @click.command("try-claude")
     @click.option("--subject", default="Where is my order?", help="The sample ticket to draft, by its subject.")

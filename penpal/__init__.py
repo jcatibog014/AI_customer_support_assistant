@@ -97,6 +97,7 @@ def create_app(test_config=None):
     from .models import A_ROLE, ROLE_NAMES
     from .views import articles as articles_view
     from .views import contact, customers, drafts, help, home, lab, settings
+    from .views import review as review_view
     from .views import tickets as tickets_view
 
     db.init_app(app)
@@ -104,8 +105,8 @@ def create_app(test_config=None):
     audit.init_app(app)
     formatting.init_app(app)
     # auth comes first: its before_request (load_user) must run before the others'.
-    for blueprint in (auth.bp, home.bp, tickets_view.bp, drafts.bp, customers.bp, articles_view.bp, help.bp, contact.bp,
-                      lab.bp, settings.bp):
+    for blueprint in (auth.bp, home.bp, tickets_view.bp, drafts.bp, review_view.bp, customers.bp, articles_view.bp,
+                      help.bp, contact.bp, lab.bp, settings.bp):
         app.register_blueprint(blueprint)
 
     from .dates import utcnow

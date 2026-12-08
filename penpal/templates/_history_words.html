@@ -11,6 +11,9 @@
 {%- elif v == 'article_unpublished' -%}took the article “{{ line.note }}” off the Help Center.
 {%- elif v == 'article_deleted' -%}deleted the article “{{ line.note }}”.
 {%- elif v == 'reply_sent' -%}sent a reply on ticket #{{ line.new_value }}{% if line.note %} ({{ line.note }}){% endif %}.
+{%- elif v == 'draft_rejected' -%}rejected Pen Pal's draft on ticket #{{ line.new_value }} ({{ line.note }}).
+{%- elif v == 'action_approved' -%}approved Pen Pal's proposal to {{ line.new_value }} ({{ line.note }}).
+{%- elif v == 'action_declined' -%}declined Pen Pal's proposal to {{ line.new_value }} ({{ line.note }}).
 {%- elif v == 'ticket_status' -%}marked ticket {{ line.note }} {{ line.new_value }} (was {{ line.old_value }}).
 {%- else -%}{{ line.verb.replace('_', ' ') }}{% if line.note %}: {{ line.note }}{% endif %}.
 {%- endif -%}

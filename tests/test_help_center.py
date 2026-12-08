@@ -1,15 +1,17 @@
 """The public Help Center: no login, only published articles, search, categories."""
-from penpal import articles, db
+from penpal import articles, db, indexing
 from penpal.dates import utcnow
 from penpal.desks import main_desk
 
 from .conftest import browser, make_app, text, words
 
 
-def shelf(app):
+def shelf(app, index=True):
     with app.app_context():
         s = db.session()
         articles.add_samples(s, main_desk(s), None, utcnow())
+        if index:
+            indexing.reindex_desk(s, app, main_desk(s), None, utcnow())
         s.commit()
 
 
@@ -54,3 +56,8 @@ def test_before_the_desk_exists_the_help_center_says_it_isnt_ready(tmp_path):
 def test_the_team_sees_a_bar_back_to_pen_pal(app, agent):
     client, _ = agent
     assert "Back to Pen Pal" in text(client.get("/help"))
+
+
+def test_search_still_works_before_anything_is_indexed(app, client):
+    shelf(app, index=False)
+    assert "When Will I Get My Refund?" in text(client.get("/help/search?q=GCash refund"))

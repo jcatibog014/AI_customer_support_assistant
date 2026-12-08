@@ -7,6 +7,7 @@
       ├──< audit_events         (the history: append-only, each line chained to the one before)
       ├──< article_categories ──< articles ──< article_versions
       │                          (help articles: a working copy, and every published text)
+      ├──< chunks               (the passages of each published version, with vectors, for search)
 
 Later stages add the help articles, the shop's customers and orders, tickets,
 drafts with their tool calls, and the evaluation suite. Customers never have
@@ -22,7 +23,7 @@ adding up many small Claude calls never collects float rounding errors.
 """
 from datetime import date, datetime
 
-from sqlalchemy import (Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, String, Text,
+from sqlalchemy import (Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, LargeBinary, String, Text,
                         UniqueConstraint, false, true)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -288,3 +289,38 @@ class ArticleVersion(Base):
 
     article: Mapped[Article] = relationship(back_populates="versions")
     published_by: Mapped[User | None] = relationship()
+
+
+# ---------- Passages, for search (stage 3) ----------
+
+class Chunk(Base):
+    """One passage of a PUBLISHED article version, with its vector.
+
+    Publishing an article cuts its new version into passages (chunking.py) and
+    embeds them (embeddings.py); the old passages go. So search only ever finds
+    what customers can read. `embedding` is None until the vector is made (a
+    passage without one is still found by its words).
+
+    Pen Pal tells Claude where a passage comes from with its `source` key,
+    "<article slug>#p<position>", so a citation maps back to the article and passage.
+    """
+    __tablename__ = "chunks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"), index=True)
+    article_id: Mapped[int] = mapped_column(ForeignKey("articles.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[int] = mapped_column(ForeignKey("article_versions.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer)          # 1, 2, 3... in reading order
+    heading: Mapped[str] = mapped_column(String(300), default="")   # "Refund Times by Payment Method"
+    text: Mapped[str] = mapped_column(Text)
+    tokens: Mapped[int] = mapped_column(Integer, default=0)
+    embed_model: Mapped[str] = mapped_column(String(40), default="")
+    embedding: Mapped[bytes | None] = mapped_column(LargeBinary, default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    article: Mapped[Article] = relationship()
+    version: Mapped[ArticleVersion] = relationship()
+
+    @property
+    def source(self):
+        return f"{self.article.slug}#p{self.position}"

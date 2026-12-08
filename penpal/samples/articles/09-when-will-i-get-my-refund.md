@@ -1,7 +1,7 @@
 Title: When Will I Get My Refund?
 Category: Returns and Refunds
 
-We send the refund within **3 business days** after we approve it. How fast you see the money depends on how you paid.
+We send the refund within **3 business days** after we approve it. How long it takes to reach you depends on how you paid.
 
 ## Refund Times by Payment Method
 

@@ -2,7 +2,7 @@
 
     Account          your name, password, recovery code, log out
     Preferences      time zone and theme
-    Desk             the shop's name, the Claude model, effort levels, the agent refund limit (Admins change them)
+    Desk             the shop's name, the Claude model, effort levels, the search embedder, the agent refund limit (Admins change them)
     Team             people, roles, invite links (Admins)
     History          who did what, with the hash chain checked (Team Leads and Admins)
     Usage            your drafts today, and what the desk has spent
@@ -16,7 +16,7 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 from sqlalchemy import func, select
 from werkzeug.security import check_password_hash
 
-from .. import audit, auth, budget, db, desks, invites, llm, pricing, settings_store
+from .. import audit, auth, budget, db, desks, embeddings, indexing, invites, llm, pricing, settings_store
 from .. import permissions as can
 from ..dates import is_zone, utcnow, zone_names
 from ..models import A_ROLE, ROLE_NAMES, ROLES, Invite, UsageEntry, User
@@ -55,7 +55,8 @@ def show(name, errors=None, form=None, status=200):
                       model=llm.current_model(s, g.desk), efforts=settings_store.EFFORT_NAMES,
                       draft_effort=settings_store.get(s, g.desk, "draft_effort"),
                       helper_effort=settings_store.get(s, g.desk, "helper_effort"),
-                      refund_limit=settings_store.get_int(s, g.desk, "agent_refund_limit"))
+                      refund_limit=settings_store.get_int(s, g.desk, "agent_refund_limit"),
+                      embed_choices=embeddings.choices(app, g.desk), index=indexing.status(s, app, g.desk))
     elif name == "team":
         values.update(team=s.scalars(select(User).where(User.desk_id == g.desk.id)
                                      .order_by(User.is_active.desc(), User.name)).all(),
@@ -181,6 +182,24 @@ def act():
         s.commit()
         flash("The desk's settings are saved.")
         return to("desk")
+
+    if action == "search":
+        auth.require(can.can_change_settings(user), "Only an Admin can change how Pen Pal searches.")
+        app = current_app._get_current_object()
+        model = request.form.get("embed_model", "")
+        if model not in {choice for choice, _, _ in embeddings.choices(app, g.desk)}:
+            return show("desk", {"embed_model": "Choose an embedder from the list."}, request.form, 400)
+        old = indexing.current_model(s, app, g.desk)
+        if model != old:
+            settings_store.put(s, g.desk, "embed_model", model)
+            audit.log(s, g.desk.id, user, audit.SETTING_CHANGED, now, field="embed_model", old=old, new=model)
+        problem = indexing.reindex_desk(s, app, g.desk, user, now)
+        s.commit()
+        if problem:
+            flash(f"Saved, but some passages couldn't be embedded: {problem} Words search still finds them.", "error")
+        else:
+            flash(f"Every article is indexed again with {embeddings.label(model)}.")
+        return to("desk", anchor="search")
 
     if action == "invite":
         auth.require(can.can_manage_team(user), "Only an Admin can invite people.")

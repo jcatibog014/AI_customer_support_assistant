@@ -92,6 +92,11 @@ def main():
         shot(page, "help-article")
         go(page, "/help/search?q=How+long+does+a+GCash+refund+take%3F")
         shot(page, "help-search")
+        # Find Passages: the example search with every score, and a question no article answers.
+        go(page, "/lab/passages")
+        shot(page, "find-passages")
+        go(page, "/lab/passages?q=Do+you+have+a+store+in+Cebu%3F&mode=hybrid&k=3")
+        shot(page, "find-passages-weak")
         go(page, "/home")
         view_as(page, "admin")
         go(page, "/settings/desk")
@@ -116,6 +121,10 @@ def main():
         shot(phone, "phone-help-center")
         go(phone, "/articles")
         shot(phone, "phone-articles")
+        go(phone, "/lab/passages")
+        phone.locator(".passage-list").scroll_into_view_if_needed()
+        phone.evaluate("window.scrollBy(0, -84)")  # below the phone's top bar
+        shot(phone, "phone-find-passages")
         phone.close()
         browser.close()
 

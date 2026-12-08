@@ -126,6 +126,26 @@
             {% if admin %}<div class="form-actions"><button class="button" type="submit" data-watch-changes>Save changes</button></div>{% endif %}
           </form>
         </section>
+        <section class="card" id="search">
+          <h3>Search</h3>
+          <p class="muted">Published articles are cut into passages and turned into vectors, so Pen Pal finds the right part of the right article.
+            Now: {{ plural(index.articles, 'article') }}, {{ plural(index.passages, 'passage') }}{% if index.waiting %}, {{ index.waiting }} waiting for a vector{% endif %}.
+            {% if has_page('lab.passages') %}<a href="{{ url_for('lab.passages') }}">Try a search</a>.{% endif %}</p>
+          <form method="post" class="stack">
+            {{ csrf() }}<input type="hidden" name="action" value="search">
+            <fieldset class="choice-list"{% if not admin %} disabled{% endif %}>
+              <legend class="field-label">Embedder</legend>
+              {% set chosen_embedder = form.get('embed_model', index.model) %}
+              {% for value, label, note in embed_choices %}
+                <label class="choice"><input type="radio" name="embed_model" value="{{ value }}"{% if value == chosen_embedder %} checked{% endif %}>
+                  <span><strong>{{ label }}</strong><small class="muted">{{ note }}</small></span></label>
+              {% endfor %}
+              {% if errors.get('embed_model') %}<p class="field-error">{{ errors.get('embed_model') }}</p>{% endif %}
+            </fieldset>
+            {% if embed_choices|length == 1 %}<p class="muted small">Add a VOYAGE_API_KEY to search by meaning with Voyage AI.{% if g.user.is_demo %} The demo always uses the free practice embedder.{% endif %}</p>{% endif %}
+            {% if admin %}<div class="form-actions"><button class="button button-quiet" type="submit">{{ icon('retry') }} Save and index again</button></div>{% endif %}
+          </form>
+        </section>
 
       {% elif page == 'team' %}
         {% if new_link %}

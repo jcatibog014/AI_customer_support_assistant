@@ -4,10 +4,10 @@ It shows only PUBLISHED versions of live articles (articles.live_articles).
 The desk is the real one; a demo visitor sees their own demo desk's shelf.
 Later stages add Contact Us (a new ticket) under every page.
 """
-from flask import Blueprint, abort, g, render_template, request
+from flask import Blueprint, abort, current_app, g, render_template, request
 from sqlalchemy import select
 
-from .. import articles, auth, db
+from .. import articles, auth, db, retrieval, sentences
 from ..models import ArticleCategory
 
 bp = Blueprint("help", __name__, url_prefix="/help")
@@ -15,9 +15,34 @@ QUERY_MAX = 200
 
 
 def search(s, desk, query):
-    """The Help Center's search: a list of articles.Found, best first.
-    (Stage 3 points this at the real retrieval: help.search = ...)"""
-    return articles.word_search(s, desk, query)
+    """The Help Center's search: a list of articles.Found (one per article), best first.
+
+    It is Pen Pal's own hybrid retrieval (retrieval.py). A weak result keeps only the
+    articles that share words with the question; if search can't run (Voyage down),
+    the plain word match answers instead."""
+    app = current_app._get_current_object()
+    try:
+        result = retrieval.search(s, app, desk, g.user, query, "hybrid", 10)
+    except retrieval.SearchProblem:
+        return articles.word_search(s, desk, query)
+    s.commit()  # a Voyage search wrote its cost
+    if result.searched == 0:  # nothing indexed yet (articles from before search existed)
+        return articles.word_search(s, desk, query)
+    found = []
+    for hit in retrieval.best_articles(result):
+        if result.weak and hit.keyword_rank is None:
+            continue
+        found.append(articles.Found(hit.article, hit.fused or hit.vector or hit.keyword or 0,
+                                    snippet(hit.chunk.text, result.query_terms)))
+    return found
+
+
+def snippet(text, query_terms, most=200):
+    """The first sentence of the passage that holds a question word (else its first one)."""
+    wanted = set(query_terms)
+    parts = sentences.split(text)  # a list item's "- " is left out
+    chosen = next((part for part in parts if wanted & set(retrieval.terms(part))), parts[0] if parts else "")
+    return chosen if len(chosen) <= most else chosen[:most].rsplit(" ", 1)[0] + "…"
 
 
 @bp.before_request

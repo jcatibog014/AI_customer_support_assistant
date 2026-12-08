@@ -222,7 +222,7 @@ No new dependencies beyond Footnote's (`anthropic`, `voyageai`, `numpy`, `pydant
 |---|---|
 | 1. Setup | Done: the base (desks, roles, invites, Settings, history chain, limits, ledger), the Red pen clipboard look, the logo and icons, Try Demo with View As |
 | 2. Help Articles and the Help Center | Done: articles with a working copy and numbered published versions, categories, restore, the public Help Center with word search, 21 Habi Home sample articles |
-| 3. Retrieval | |
+| 3. Retrieval | Done: heading-aware passages, the practice embedder and Voyage, BM25 and RRF by hand, the weak floor, indexing on publish, Find Passages, `try-voyage`, `reindex`, the Help Center on hybrid search |
 | 4. Shop and Tickets | |
 | 5. Tools and the Loop | |
 | 6. Review and Actions | |
@@ -236,3 +236,4 @@ No new dependencies beyond Footnote's (`anthropic`, `voyageai`, `numpy`, `pydant
 
 - **Stage 1.** Footnote is now called **Page Turner** (package `page_turner`); the port reads it from `origin/main`, never from its working folder. The demo visitor, Rina Cruz, is a **Team Lead** (not an Agent), so the first demo page can show every part a reviewer uses; View As switches to Paolo (Agent) or Liza (Admin).
 - **Stage 2.** The Help Center's search matches words for now (`articles.word_search`); stage 3 points `help.search` at the hybrid retrieval. An empty real desk gets an "Add the sample articles" button, so the owner can try Pen Pal on the Habi Home shelf. Settings > Desk gained the shop's name, shown on top of the Help Center.
+- **Stage 3.** Articles are short, so passages are cut and embedded **inside the publish request** (no background thread): one Voyage call per article. If Voyage fails, the passages are saved without vectors; words search still finds them, and "Embed the waiting passages" tries again. Only the paragraph way of cutting is ported (not Page Turner's fixed and sentence windows), and there is no reranker. The `source` key is `<article slug>#p<position>` (the passage's place in its version), not the chunk id, so it stays the same when an article is indexed again. Sentences are cut on the fly (`sentences.split`) instead of a `chunk_sentences` table. The practice embedder no longer drops the final "e" of 4-letter words ("code" stayed "cod", which matched COD, cash on delivery).

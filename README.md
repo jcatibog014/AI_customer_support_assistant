@@ -57,9 +57,28 @@ Customers read the published articles in the Help Center. They don't need to log
 
 The demo has 21 sample articles for Habi Home: shipping, returns, refunds, payments, care and accounts. On your own desk, an empty Help Articles page has a button to add them.
 
+## Finding the Right Passage
+
+When you publish an article, Pen Pal cuts it into short passages, one part of the article each. It turns each passage into a list of numbers (an **embedding**) that stands for its meaning. Then it can find the passages that answer a question in two ways:
+
+- **Meaning:** passages whose numbers point the same way as the question's.
+- **Words:** passages that hold the question's rare words (a score called BM25).
+
+**Hybrid** search joins the two lists by rank. Pen Pal's own tool and the Help Center's search both use it.
+
+Open **Lab > Find Passages** to search like Pen Pal does and see every score.
+
+![Find Passages](docs/screenshots/find-passages.png)
+
+When even the best passage is far from the question, the match is **weak**. Pen Pal will then say that no article answers it, and ask a person to look.
+
+![A weak match](docs/screenshots/find-passages-weak.png)
+
+Without a Voyage AI key, Pen Pal uses a free **practice embedder**. It matches words and parts of words, not meaning. With a key, an Admin can choose a Voyage model in Settings > Desk.
+
 ## Settings
 
-An Admin chooses the shop's name, the Claude model, how hard Claude thinks (effort), and the biggest refund an Agent may approve alone.
+An Admin chooses the shop's name, the Claude model, how hard Claude thinks (effort), the biggest refund an Agent may approve alone, and how Pen Pal searches.
 
 ![Settings: the desk](docs/screenshots/settings-desk.png)
 
@@ -85,6 +104,8 @@ Every page works on a phone.
 
 ![The help articles on a phone](docs/screenshots/phone-articles.png)
 
+![Find Passages on a phone](docs/screenshots/phone-find-passages.png)
+
 ## Run It on Your PC
 
 You need Python 3.13. Open PowerShell:
@@ -100,6 +121,8 @@ python -m venv .venv
 
 `create-owner` asks for your name, email and a password. Then open http://127.0.0.1:5019 and log in.
 
+**Voyage AI (optional):** put your key after `VOYAGE_API_KEY=` in `.env` to search by meaning. `.venv\Scriptslask --app penpal try-voyage` checks the key.
+
 **Claude:** without Claude, Pen Pal runs in **practice mode**. It is free, and every page says so. To use the real Claude, sign in with `ant auth login`, or copy `.env.example` to `.env` and put your key after `ANTHROPIC_API_KEY=`.
 
 ## Tools
@@ -110,7 +133,7 @@ python -m venv .venv
 | SQLAlchemy, Alembic | The database (SQLite on your PC, PostgreSQL on the live site) |
 | Claude (Anthropic API) | Reads questions, calls tools, writes drafts |
 | Voyage AI | Turns help articles into numbers, to find the right parts |
-| pytest | The tests (99 of them) |
+| pytest | The tests (126 of them) |
 
 ## Tests
 
@@ -118,4 +141,4 @@ python -m venv .venv
 .venv\Scripts\python -m pytest
 ```
 
-The tests never call Claude, Voyage or the internet.
+The tests never call Claude, Voyage or the internet: stand-ins answer instead.

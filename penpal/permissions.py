@@ -1,0 +1,69 @@
+"""EVERY rule about who may do what lives here.
+
+There are three roles, stored on the user (models.ROLES):
+
+    Agent      works the Review queue: asks for drafts, edits, approves or rejects
+               them, and approves small actions (refunds up to the agent limit)
+    Team Lead  an Agent who can also approve bigger actions and see the history
+    Admin      everything, plus the team, Settings, connections and evaluations
+
+Views and templates never compare roles themselves: they call these plain
+functions (in a template: can.can_manage_team(g.user)), so
+tests/test_permissions.py can check every rule as a table of role x action.
+
+A switched-off account (is_active False) may do nothing at all.
+"""
+from .models import ADMIN, AGENT, LEAD, RANK, ROLES
+
+
+def _active(user):
+    return user is not None and user.is_active
+
+
+def at_least(user, lowest):
+    return _active(user) and RANK[user.role] >= RANK[lowest]
+
+
+def is_agent(user):
+    return at_least(user, AGENT)
+
+
+def is_lead(user):
+    """Team Leads and Admins."""
+    return at_least(user, LEAD)
+
+
+def is_admin(user):
+    return at_least(user, ADMIN)
+
+
+# ---------- The team ----------
+
+def can_manage_team(user):
+    """Invite people, change their roles, switch accounts off."""
+    return is_admin(user)
+
+
+def roles_you_can_give(user):
+    return ROLES if can_manage_team(user) else ()
+
+
+def can_change_role(user, other):
+    """An Admin changes someone else's role. Never their own: the desk must keep an Admin."""
+    return can_manage_team(user) and other.id != user.id
+
+
+def can_switch_off(user, other):
+    return can_manage_team(user) and other.id != user.id
+
+
+# ---------- The desk ----------
+
+def can_change_settings(user):
+    """The Claude model, effort levels, the refund limit, connections."""
+    return is_admin(user)
+
+
+def can_view_history(user):
+    """The desk's history (the audit log): who approved, edited, rejected or sent what."""
+    return is_lead(user)

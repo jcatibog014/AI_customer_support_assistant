@@ -1,0 +1,50 @@
+# AGENTS.md
+
+This file guides AI coding agents (Claude Code, Codex, Cursor, Copilot and others) working in this repository.
+
+## Overview
+
+**Pen Pal** ("Replies written with a partner."), an AI customer support assistant in Python (Flask). The repo is `AI_customer_support_assistant` and the Python package is `penpal`. A customer writes in; Pen Pal looks things up with **tools** (the help articles, the customer, their orders), finds the right passages of the help articles (**retrieval**), and drafts a reply that cites them. A person on the team approves, edits or rejects every draft (**human oversight**): nothing reaches a customer without a person's click. The Lab measures each part (**evaluation**). The plan is `docs/PLAN.md`; it is built in 11 stages, all in one PR with a commit per stage (the owner's choice).
+
+It is a learning project for **tool calling, retrieval, human oversight and evaluation**, so those parts stay easy to read: short comments that explain *why*, the official `anthropic` SDK with a tool loop written by hand (not the SDK's Tool Runner), retrieval maths written by hand, and no extra libraries unless the owner asks for them. Write the README in simple (A1-level) English.
+
+Python 3.13 is at `%LOCALAPPDATA%\Programs\Python\Python313\python.exe`. Use the virtual environment:
+
+- Install: `.venv\Scripts\python -m pip install -r requirements.txt` (create `.venv` with `python -m venv .venv` first if it's missing).
+- First time: `.venv\Scripts\flask --app penpal upgrade-db` (makes the tables), then `.venv\Scripts\flask --app penpal create-owner` (makes the desk and its first Admin; it asks for a name, an email and a password). Everyone else joins through an invite link an Admin makes in Settings > Team.
+- Claude: sign in with `ant auth login`, or put `ANTHROPIC_API_KEY=...` in `.env` (git ignores it; copy `.env.example`). Without either, the app runs in **practice mode** (`llm.FakeClaude`), and every page says so.
+- Run: `.venv\Scripts\flask --app penpal run --debug --port 5019`, then open http://127.0.0.1:5019. (Ports: Swap Meter 5000, Ambon Alert 5001, Ang Gastos! 5002, Sangkap 5003, Gawi 5004, Akda 5005, Hire Wire 5006, Plan-It 5007, ShiroMoto 5008, DFJC 5009, Ticket Tock 5010, Tally Ho! 5011, J: Drive 5012, Right On Cue 5013, Pulse Check 5014, Paper Plane 5015, Sticky Minutes 5016, Swak 5017, Page Turner 5018.)
+- Test: `.venv\Scripts\python -m pytest`. Every test gets a fresh SQLite file and **never calls Claude, Voyage, a mailbox or the internet**. Set `TEST_DATABASE_URL` to an **empty** PostgreSQL database to run the same tests there. SQLAlchemy warnings fail the tests (`pytest.ini`).
+- Other commands: `set-password <email>`, `purge-demos` (deletes demos older than 24 hours), `verify-audit` (checks every desk's history chain).
+
+## Architecture
+
+Much of the base is ported from Ticket Tock (`..\support_ticket_system`: desks, roles, invites, the audit chain) and Page Turner (`..\chat_with_document`: Claude, budget, retrieval, evals). Read them there when in doubt. Page Turner's working folder may hold someone's uncommitted work: read it, never change it.
+
+- **The login cookie is `penpal_session`, not Flask's `session`:** browsers keep cookies per host, not per port, so the owner's other Flask apps on 127.0.0.1 would overwrite it.
+- **Desks (`desks.py`):** every row belongs to a desk. There is one real desk, made by `create-owner`; each Try Demo makes its own desk (deleted after 24 hours, `ON DELETE CASCADE`). `g.desk` is the desk of the page; `desks.get_in_desk` answers 404 for a row of another desk.
+- **Roles (`models.py`, `permissions.py`):** Agent < Team Lead < Admin (`RANK`). Customers have no account. Every "who may do what" rule is a plain function in `permissions.py` (templates call `can.<rule>(g.user)`); `tests/test_permissions.py` checks them as a table. A switched-off account may do nothing.
+- **Accounts (`auth.py`, `invites.py`):** email + password. New people join with a one-time **invite link** (only its sha256 is stored, 7 days). A one-time **recovery code** instead of password-reset email (`/forgot`). Too many wrong passwords lock the account for a while; one network may try 30 logins per 15 minutes (`limits.py`). `load_user()` checks `session_version` (a password change or switch-off logs out every other cookie) and a demo's expiry.
+- **History (`audit.py`):** append-only `audit_events` with a sha256 hash chain per desk; `verify()` names the first broken line. `log()` raises `desks.audit_seq` first, which locks the desk row so two requests can't write the same line number. Code never updates or deletes a line (`tests/test_audit.py`).
+- **Money (`pricing.py`, `budget.py`):** micro-dollars (ints). `usage_ledger` rows say who was paid (`service`: claude or voyage) and for what. `budget.check_draft` holds each person to `USER_DRAFTS_PER_DAY` (demo: `DEMO_DRAFTS_PER_DAY`) and everyone to the site's `DAILY_CAP_CENTS`. Practice mode is free and has no limits.
+- **Claude (`llm.py`):** `Claude.ask` = `client.beta.messages.create` with structured outputs, explicit `effort`, and the server-side refusal fallback (`fallbacks="default"`, beta `server-side-fallback-2026-07-01`). `check_stop()` reads `stop_reason` before any content. `client_for(app)` is the real Claude with credentials, else `FakeClaude`. `current_model(s, desk)` is the Admin's choice in Settings > Desk (`settings_store`), default `claude-opus-5-5`.
+- **Desk settings (`settings_store.py`):** per-desk key/value rows: `model`, `draft_effort`, `helper_effort`, `agent_refund_limit` (pesos). Changes are written to the history.
+- **Try Demo (`seed.py`):** one click makes a private desk for **Habi Home** (a made-up online shop for woven home goods) with three sample people: Rina Cruz (Team Lead, the visitor), Paolo Reyes (Agent), Liza Manalo (Admin). **View As** (bottom of the menu) logs in as another of them. Each stage adds a filler to `seed.fillers`.
+- **Settings (`views/settings.py`)** is master-detail: Account, Preferences, Desk, Team, History, Usage at `/settings/<name>`. Other modules add cards through `settings.sections` and form actions through `settings.handlers`; Home takes panels through `home.panels`.
+- **Database (`db.py`, `models.py`, `migrations/`):** SQLAlchemy 2.0 typed models, SQLite locally and in tests, PostgreSQL (Neon) live through `DATABASE_URL`. `upgrade-db` runs Alembic. New migration: `.venv\Scripts\alembic revision --autogenerate -m "what" --rev-id 000N`, then fix booleans to `server_default=sa.false()` / `sa.true()` and give a new NOT NULL column a `server_default`. `tests/test_migrations.py` checks that the migrations and models agree.
+  - Every foreign key to a parent that is deleted in bulk (`ON DELETE CASCADE` / `SET NULL`) needs an index that STARTS with that column (`test_bulk_deleted_parents_have_an_index_for_each_child`).
+- **Every page works without JavaScript.** `app.js` only adds extras. The CSP has no inline scripts or styles, so **never use `style=""` or inline `<script>`** (`tests/test_look.py`).
+- Commit messages and PR bodies go through files (`git commit -F`, `gh pr create --body-file`): PowerShell 5.1 breaks quotes in arguments.
+
+## UI rules (the owner's priority is neatness)
+
+- **Look: "Red pen clipboard".** A kraft-paper desk (`--board`), white paper sheets (`--surface`), blue-black ink and buttons (`--accent`), a **red pen** for what people change and for citation tags (`--pen`, `--pen-soft`, `--pen-ink`), **green ink** for approval (`--ok`, `.button-approve`), and a dark kraft sidebar with cream words (`--sidebar*`). Sheets you can pick up (`.paper`, `.step`) have a small kraft clip at the top (`--card-rule`). **Citations are red-pen tags** (`.cite`, JetBrains Mono): `[1] Returns policy`. Source Serif 4 for headings and drafts, Inter for text, all self-hosted in `static/fonts/`. Page titles are underlined with a red-pen stroke (`.title-tab`). The logo (`static/icons/logo.svg` = `docs/logo/pen-pal-logo.svg`) is a red fountain-pen nib writing on an envelope, with a green check; `docs/make_icons.py` draws the PNG icons from it. Dark mode (the same desk at night) is defined twice in `style.css` (device setting + the choice in Settings); change both blocks together. `tests/test_look.py` checks both themes for 4.5:1 text and 3:1 edges.
+- **Settings holds the controls, and the menus only navigate.** The theme and Log out are in Settings only; the menu's bottom row (your name) opens Settings.
+- **Messages are toasts** (`_toasts.html`, bottom right): `flash(msg)` fades after 6 seconds; `flash(msg, "error")` stays until closed.
+- **No decorative emoji.** Icons are the line SVGs in `_icons.html`.
+- **Page titles are bare:** `page_head(title)` from `_macros.html`, with no line of text under the title.
+- **Title Case** for the menu, page titles, section headings, tabs and empty-state titles. **Sentence case** for everything else: buttons ("Draft a reply", "Approve and send"), labels, hints, messages. The main button of a page is last on the right.
+- Controls are the same height (`--control-height`). Sizes in `rem`; the root font steps up at 1600 / 1920 / 2300px. Pages fill wide screens. Tabs are pills that wrap, never a sideways scroll. Phone layouts fit the screen with no sideways scrolling. Check phones at 390 and 320 px.
+- The sidebar shows from 56rem up; below that, a sticky top bar with a Menu button.
+- **Every page the demo can open must show an example:** add sample data with every new feature.
+- **Every change you can see must retake its README pictures (the owner's standing rule).** Screenshots live in `docs/screenshots/` and every one is shown in the README. Retake them with `docs/take_screenshots.py` (Playwright + Edge, borrowed from `..\expense_tracker\.venv`; the app must be running on 5019 with `--debug`). `tests/test_readme.py` fails if the README and the folder disagree, or the README's test count drifts. In a PR description, link pictures with a full `raw.githubusercontent.com` address.

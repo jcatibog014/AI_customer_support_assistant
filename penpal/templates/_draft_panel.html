@@ -1,0 +1,96 @@
+{% from "_macros.html" import csrf, sample_tag %}
+{% from "_icons.html" import icon %}
+<section class="card paper draft-card" id="draft" aria-live="polite">
+  <div class="draft-head">
+    <h2 class="side-title">Pen Pal's Draft</h2>
+    {% if draft and draft.status == 'ready' %}
+      {% if draft.is_sample %}{{ sample_tag() }}{% endif %}
+      {% if draft.practice %}<span class="pill" title="Written by the free practice stand-in, not Claude.">Practice</span>{% endif %}
+    {% endif %}
+  </div>
+  {% if not draft %}
+    <p class="muted">Pen Pal reads the ticket, looks things up with its tools, and writes a reply for you to check. Nothing is sent.</p>
+    {% if can.can_draft(g.user) %}
+      <form method="post" action="{{ url_for('drafts.start', number=ticket.number) }}">
+        {{ csrf() }}<button class="button" type="submit">{{ icon('sparkle') }} Draft a reply</button>
+      </form>
+    {% endif %}
+  {% elif draft_running %}
+    <p class="draft-progress"><span class="spinner" aria-hidden="true"></span> Pen Pal is drafting. {{ draft.progress }}</p>
+    <p class="muted small">This page updates by itself.</p>
+  {% elif draft.status == 'failed' or draft.status in ('queued', 'running') %}
+    <p class="note note-danger">{{ icon('alert') }} <span>{{ draft.error or 'The draft stopped before the end.' }}</span></p>
+    {% if can.can_draft(g.user) %}
+      <form method="post" action="{{ url_for('drafts.start', number=ticket.number) }}">
+        {{ csrf() }}<button class="button" type="submit">{{ icon('retry') }} Try again</button>
+      </form>
+    {% endif %}
+  {% else %}
+    {% set triage = draft.triage or {} %}
+    {% if triage %}
+      <ul class="triage" aria-label="Triage">
+        <li class="pill">{{ category_names.get(triage.category, triage.category) }}</li>
+        <li class="pill pill-priority-{{ triage.priority }}">{{ triage.priority|capitalize }} priority</li>
+        <li class="pill">{{ triage.sentiment|capitalize }}</li>
+        <li class="pill">{{ language_names.get(triage.language, triage.language) }}</li>
+        <li class="pill">{{ triage.confidence|percent }} sure</li>
+        {% if triage.needs_human %}<li class="pill pill-warn">{{ icon('flag', 14) }} Needs a close look</li>{% endif %}
+      </ul>
+      {% if triage.reason %}<p class="muted small triage-reason">{{ triage.reason }}</p>{% endif %}
+    {% else %}
+      <p class="note note-warn">{{ icon('alert') }} <span>Pen Pal didn't set a triage, even when asked again.</span></p>
+    {% endif %}
+    <div class="draft-text">{% for block in draft.blocks %}{{ block.text }}{% for n in block.cites %}<a class="cite cite-mark" href="#source-{{ n }}">{{ n }}</a>{% endfor %}{% endfor %}</div>
+    {% if draft.citations %}
+      <h3 class="draft-sub">Sources</h3>
+      <ol class="source-list">
+        {% for citation in draft.citations %}
+          <li id="source-{{ citation.number }}">
+            <span class="cite">[{{ citation.number }}] {{ citation.title }}</span>
+            <q class="cited">{{ citation.cited_text }}</q>
+            {% if citation.article %}<a class="small" href="{{ url_for('articles.show', article_id=citation.article.id) }}">Open the article</a>{% endif %}
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="note note-warn">{{ icon('alert') }} <span>This draft cites no help article.</span></p>
+    {% endif %}
+    {% if draft.actions %}
+      <h3 class="draft-sub">Pen Pal Proposes</h3>
+      <ul class="action-list">
+        {% for action in draft.actions %}
+          <li><strong>{{ action_names[action.kind] }}</strong>
+            {% if action.order_number %}<span class="mono">{{ action.order_number }}</span>{% endif %}
+            {% if action.amount_centavos %}{{ action.amount_centavos|pesos }}{% endif %}
+            <span class="pill pill-status-waiting">Waiting for a person</span>
+            {% if action.input.note or action.input.reason %}<span class="muted small action-why">{{ action.input.note or action.input.reason }}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% if draft.practice %}<p class="muted small">A practice draft: the free stand-in matches keywords and always writes in English. With Claude, drafts are written in the customer's language.</p>{% endif %}
+    <details class="timeline">
+      <summary>What Pen Pal did: {{ plural(draft.tool_calls|length, 'tool call') }} in {{ plural(draft.steps, 'step') }}</summary>
+      <ol class="timeline-list">
+        {% for call in draft.tool_calls %}
+          <li class="timeline-row{% if call.is_error %} is-error{% endif %}">
+            <span class="timeline-step">{{ call.step }}</span>
+            <div class="timeline-main">
+              <p class="timeline-name"><span class="mono">{{ call.name }}</span> <span class="muted small">{{ call.ms }} ms</span>
+                {% if call.is_error %}<span class="pill pill-danger">Error</span>{% endif %}</p>
+              {% if call.input %}<p class="timeline-input mono">{% for key, value in call.input.items() %}{{ key }}: {{ value }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+              <p class="timeline-output">{{ call.output }}</p>
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+      <p class="muted small">{{ draft.model }} · effort {{ draft.effort }} · prompt {{ draft.prompt_version }}{% if draft.seconds is not none %} · {{ draft.seconds|seconds }}{% endif %}
+        · {{ draft.input_tokens|number }} tokens in{% if draft.cache_read %} ({{ draft.cache_read|number }} from the cache){% endif %}, {{ draft.output_tokens|number }} out
+        · {% if draft.practice %}free{% else %}{{ draft.cost_micros|dollars }}{% endif %}{% if draft.fallback_used %} · a fallback model answered{% endif %}</p>
+    </details>
+    {% if can.can_draft(g.user) %}
+      <form method="post" action="{{ url_for('drafts.start', number=ticket.number) }}" class="form-actions start">
+        {{ csrf() }}<button class="button button-quiet button-small" type="submit">{{ icon('retry') }} Draft again</button>
+      </form>
+    {% endif %}
+  {% endif %}
+</section>

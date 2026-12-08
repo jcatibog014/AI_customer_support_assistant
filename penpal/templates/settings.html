@@ -90,7 +90,7 @@
         <section class="card" id="claude">
           <h3>Claude</h3>
           {% if practice %}
-            <p class="note note-info">{{ icon('info') }} <span>There is no Claude API key, so {{ APP_NAME }} is in <strong>practice mode</strong>: a simple stand-in drafts for free. These choices apply once a key is set.</span></p>
+            <p class="note note-info">{{ icon('info') }} <span>There is no Claude API key or sign-in, so {{ APP_NAME }} is in <strong>practice mode</strong>: a simple stand-in drafts for free. These choices apply once Claude is connected.</span></p>
           {% endif %}
           {% if not admin %}<p class="muted">Only an Admin can change these.</p>{% endif %}
           <form method="post" class="stack">
@@ -256,7 +256,7 @@
         <section class="card">
           <h3>Your Drafts</h3>
           {% if practice %}
-            <p>{{ APP_NAME }} is in <strong>practice mode</strong> (there is no Claude API key), so everything is free and there are no limits.</p>
+            <p>{{ APP_NAME }} is in <strong>practice mode</strong> (there is no Claude API key or sign-in), so everything is free and there are no limits.</p>
           {% elif drafts_left is none %}
             <p>You are an Admin: only the site's daily spending limit holds you.</p>
           {% else %}

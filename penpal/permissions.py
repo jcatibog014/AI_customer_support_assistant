@@ -75,3 +75,10 @@ def can_edit_articles(user):
     """Write, publish, unpublish and delete help articles, and change the categories.
     Agents read them (and Pen Pal cites them), but what customers read is a Team Lead's call."""
     return is_lead(user)
+
+
+# ---------- Drafts ----------
+
+def can_draft(user):
+    """Ask Pen Pal for a draft. Anyone on the team: drafting sends nothing."""
+    return is_agent(user)

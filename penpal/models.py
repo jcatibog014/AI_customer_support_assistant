@@ -10,6 +10,8 @@
       ├──< chunks               (the passages of each published version, with vectors, for search)
       ├──< customers ──< orders ──< order_items, shipments, refunds   (the shop, read by the tools)
       └──< tickets ──< ticket_messages   (questions from Contact Us, email and Ticket Tock)
+                 └──< drafts ──< tool_calls, draft_citations, proposed_actions
+                                 (Pen Pal's drafts: what it looked up, what it cited, what it proposes)
 
 Later stages add the help articles, the shop's customers and orders, tickets,
 drafts with their tool calls, and the evaluation suite. Customers never have
@@ -25,7 +27,7 @@ adding up many small Claude calls never collects float rounding errors.
 """
 from datetime import date, datetime
 
-from sqlalchemy import (Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, LargeBinary, String, Text,
+from sqlalchemy import (JSON, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, LargeBinary, String, Text,
                         UniqueConstraint, false, true)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -475,3 +477,122 @@ class TicketMessage(Base):
 
     ticket: Mapped[Ticket] = relationship(back_populates="messages")
     user: Mapped[User | None] = relationship()
+
+
+# ---------- Drafts (stage 5) ----------
+
+class Draft(Base):
+    """One run of Pen Pal on a ticket: the reply it wrote, and how it got there.
+
+    status: queued, running, ready (a draft to review), failed (`error` says why).
+    `content` is the final turn's content blocks as Claude sent them (text with
+    citations); `text` is the reply's words; `blocks` is the text cut where the
+    citations go: [{"text": ..., "cites": [1, 2]}], numbers of DraftCitation rows.
+    `triage` is what set_triage said. `flags` (stage 6) are what code noticed.
+    """
+    __tablename__ = "drafts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"), index=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(10), default="queued")
+    prompt_version: Mapped[str] = mapped_column(String(20), default="v1")
+    model: Mapped[str] = mapped_column(String(60), default="")
+    effort: Mapped[str] = mapped_column(String(10), default="medium")
+    practice: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    instruction: Mapped[str] = mapped_column(Text, default="")      # "Regenerate" asks with one (stage 6)
+    text: Mapped[str] = mapped_column(Text, default="")
+    blocks: Mapped[list] = mapped_column(JSON, default=list)
+    content: Mapped[list] = mapped_column(JSON, default=list)
+    triage: Mapped[dict] = mapped_column(JSON, default=dict)
+    flags: Mapped[list] = mapped_column(JSON, default=list)
+    steps: Mapped[int] = mapped_column(Integer, default=0)
+    progress: Mapped[str] = mapped_column(String(200), default="")
+    error: Mapped[str] = mapped_column(String(500), default="")
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cache_read: Mapped[int] = mapped_column(Integer, default=0)
+    cost_micros: Mapped[int] = mapped_column(Integer, default=0)
+    fallback_used: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    is_sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    ticket: Mapped[Ticket] = relationship()
+    created_by: Mapped[User | None] = relationship()
+    tool_calls: Mapped[list["ToolCall"]] = relationship(back_populates="draft", order_by="ToolCall.id",
+                                                        cascade="all, delete-orphan", passive_deletes=True)
+    citations: Mapped[list["DraftCitation"]] = relationship(back_populates="draft", order_by="DraftCitation.number",
+                                                            cascade="all, delete-orphan", passive_deletes=True)
+    actions: Mapped[list["ProposedAction"]] = relationship(back_populates="draft", order_by="ProposedAction.id",
+                                                           cascade="all, delete-orphan", passive_deletes=True)
+
+    @property
+    def seconds(self):
+        if self.started_at and self.finished_at:
+            return round((self.finished_at - self.started_at).total_seconds(), 1)
+        return None
+
+
+class ToolCall(Base):
+    """One tool Pen Pal called while drafting: the "What Pen Pal did" timeline."""
+    __tablename__ = "tool_calls"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    draft_id: Mapped[int] = mapped_column(ForeignKey("drafts.id", ondelete="CASCADE"), index=True)
+    step: Mapped[int] = mapped_column(Integer)                  # which request to Claude asked for it
+    name: Mapped[str] = mapped_column(String(60))
+    input: Mapped[dict] = mapped_column(JSON, default=dict)
+    output: Mapped[str] = mapped_column(Text, default="")       # what it answered, in short
+    is_error: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    ms: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    draft: Mapped[Draft] = relationship(back_populates="tool_calls")
+
+
+class DraftCitation(Base):
+    """One source a draft cites: [1] Returns policy. Mapped back by the passage's `source` key."""
+    __tablename__ = "draft_citations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    draft_id: Mapped[int] = mapped_column(ForeignKey("drafts.id", ondelete="CASCADE"), index=True)
+    number: Mapped[int] = mapped_column(Integer)                # 1, 2, 3... in the order they first appear
+    source: Mapped[str] = mapped_column(String(300))            # "our-return-policy#p2"
+    article_id: Mapped[int | None] = mapped_column(ForeignKey("articles.id", ondelete="SET NULL"), index=True)
+    title: Mapped[str] = mapped_column(String(300), default="")
+    cited_text: Mapped[str] = mapped_column(Text, default="")
+
+    draft: Mapped[Draft] = relationship(back_populates="citations")
+    article: Mapped[Article | None] = relationship()
+
+
+class ProposedAction(Base):
+    """Something Pen Pal proposes doing (a refund, a cancel...). It never runs by itself:
+    a person approves or declines it (stage 6), and code checks it again then.
+
+    kind: refund, cancel_order, replacement, address_change, escalation.
+    status: pending, approved, declined. `check` is what the rules said when it was proposed.
+    """
+    __tablename__ = "proposed_actions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"), index=True)
+    draft_id: Mapped[int] = mapped_column(ForeignKey("drafts.id", ondelete="CASCADE"), index=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    order_number: Mapped[str] = mapped_column(String(20), default="")
+    amount_centavos: Mapped[int] = mapped_column(Integer, default=0)
+    input: Mapped[dict] = mapped_column(JSON, default=dict)
+    check: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    note: Mapped[str] = mapped_column(String(500), default="")
+    decided_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    draft: Mapped[Draft] = relationship(back_populates="actions")
+    ticket: Mapped[Ticket] = relationship()
+    decided_by: Mapped[User | None] = relationship()

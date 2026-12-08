@@ -2,6 +2,7 @@
 {% from "_macros.html" import page_head, csrf, sample_tag %}
 {% from "_icons.html" import icon %}
 {% block title %}#{{ ticket.number }} {{ ticket.subject }} - {{ APP_NAME }}{% endblock %}
+{% block head %}{% if draft_running %}<meta http-equiv="refresh" content="2">{% endif %}{% endblock %}
 {% block content %}
   {% call page_head(ticket.subject, back=url_for('tickets.index'), back_label='Inbox') %}
     <form method="post" action="{{ url_for('tickets.change_status', number=ticket.number) }}">
@@ -32,7 +33,7 @@
         {% endfor %}
       </ol>
       {% for template in side_templates if template.startswith('_draft') %}{% include template %}{% endfor %}
-      <details class="card write-card" id="write" open>
+      <details class="card write-card" id="write"{% if not draft or draft.status != 'ready' %} open{% endif %}>
         <summary><span>{{ icon('pencil') }} Write it yourself</span></summary>
         <form method="post" action="{{ url_for('tickets.reply', number=ticket.number) }}" class="stack">
           {{ csrf() }}

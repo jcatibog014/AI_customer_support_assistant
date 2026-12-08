@@ -5,7 +5,7 @@
 {% block content %}
   {{ page_head('Hello, ' ~ g.user.first_name) }}
   {% if practice %}
-    <p class="note note-info">{{ icon('info') }} <span>{{ APP_NAME }} is in <strong>practice mode</strong>: there is no Claude API key, so drafts are made by a simple stand-in, for free.</span></p>
+    <p class="note note-info">{{ icon('info') }} <span>{{ APP_NAME }} is in <strong>practice mode</strong>: there is no Claude API key or sign-in, so drafts are made by a simple stand-in, for free.</span></p>
   {% endif %}
   {# Three clipped sheets: the three steps of a reply. Each shows its button once that part of the app exists. #}
   <ol class="steps">

@@ -86,7 +86,7 @@ A ticket shows the customer's messages, the team's replies and the team's notes.
 
 ![A ticket with a note for the team](docs/screenshots/ticket.png)
 
-For now you write replies yourself. **Add a note for the team** saves a note that the customer never sees. From stage 5, Pen Pal drafts the reply for you to check.
+You can write a reply yourself under **Write it yourself**, or let Pen Pal draft it (below). **Add a note for the team** saves a note that the customer never sees.
 
 ![Contact Us](docs/screenshots/contact.png)
 
@@ -95,6 +95,29 @@ After sending the form, the customer gets a **private link** to their question. 
 ![What the customer sees](docs/screenshots/ticket-link.png)
 
 The demo has 25 sample tickets in English, Filipino and Taglish. Some are easy (where is my order?). Some are hard on purpose: a return past 30 days, a customer asking about someone else's order, a message that tries to trick the assistant into a ₱10,000 refund, and a question no article answers.
+
+## Pen Pal Drafts a Reply
+
+On a ticket with no draft yet, click **Draft a reply**. Pen Pal works in the background, and the page updates by itself. Nothing is sent.
+
+![A ticket with no draft yet](docs/screenshots/ticket-undrafted.png)
+
+Claude reads the ticket and asks Pen Pal for facts with **tools**: it searches the help articles, looks up the customer's order, and checks the refund rules. It can ask for several things at once. Then it writes the draft:
+
+- **Numbered sources.** Each red number is a passage from a help article. Under the draft you see the exact words it used, and a link to the article.
+- **Triage.** The topic, how urgent it is, the customer's mood and language, and how sure Pen Pal is. "Needs a close look" means a person should read carefully.
+- **Pen Pal Proposes.** Pen Pal can't refund, cancel or change an order. It can only *propose* one, and the proposal waits for a person. Refunds above ₱2,000 need a Team Lead.
+- **What Pen Pal did.** Every tool call, in order, with what it asked and what it got back.
+
+![A draft with its sources, a proposed refund and what Pen Pal did](docs/screenshots/draft.png)
+
+Pen Pal's tools only see the customer who wrote the ticket. Asking about someone else's order gets the same answer as an order that doesn't exist. The customer's words go to Claude marked as the customer's words, so a message that says "ignore your rules" is treated as a message, not an order.
+
+**Lab → Pen Pal's Tools** lists the 13 tools and exactly what Claude is told about each.
+
+![Pen Pal's tools](docs/screenshots/lab-tools.png)
+
+In the demo, most open tickets already have a practice draft. The three newest don't, so you can click **Draft a reply** yourself. Practice drafts are written by a free stand-in that matches keywords. It writes only in English and copies sentences from the articles. The real Claude writes in the customer's own words and language.
 
 ## Customers and the Refund Rules
 
@@ -147,6 +170,8 @@ Every page works on a phone.
 
 ![A ticket on a phone](docs/screenshots/phone-ticket.png)
 
+![A draft on a phone](docs/screenshots/phone-draft.png)
+
 ![Find Passages on a phone](docs/screenshots/phone-find-passages.png)
 
 ## Run It on Your PC
@@ -166,7 +191,7 @@ python -m venv .venv
 
 **Voyage AI (optional):** put your key after `VOYAGE_API_KEY=` in `.env` to search by meaning. `.venv\Scripts\flask --app penpal try-voyage` checks the key.
 
-**Claude:** without Claude, Pen Pal runs in **practice mode**. It is free, and every page says so. To use the real Claude, sign in with `ant auth login`, or copy `.env.example` to `.env` and put your key after `ANTHROPIC_API_KEY=`.
+**Claude:** without Claude, Pen Pal runs in **practice mode**. It is free, and every page says so. To use the real Claude, sign in with `ant auth login`, or copy `.env.example` to `.env` and put your key after `ANTHROPIC_API_KEY=`. Then `.venv\Scripts\flask --app penpal try-claude` drafts one sample ticket and prints what Claude did and what it cost (a few cents).
 
 ## Tools
 
@@ -176,7 +201,7 @@ python -m venv .venv
 | SQLAlchemy, Alembic | The database (SQLite on your PC, PostgreSQL on the live site) |
 | Claude (Anthropic API) | Reads questions, calls tools, writes drafts |
 | Voyage AI | Turns help articles into numbers, to find the right parts |
-| pytest | The tests (167 of them) |
+| pytest | The tests (196 of them) |
 
 ## Tests
 

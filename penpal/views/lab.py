@@ -1,7 +1,8 @@
 """The Lab: tools for seeing how Pen Pal works and how well.
 
 Stage 3 adds Find Passages: search the published articles the way Pen Pal's
-`search_help_articles` tool does, and see every passage's scores. Later stages add
+`search_help_articles` tool does, and see every passage's scores. Stage 5 adds
+Pen Pal's Tools: every tool with the exact schema Claude is given. Later stages add
 the Evaluation Suite and Replay and Compare to `tools`.
 """
 from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
@@ -13,7 +14,9 @@ from ..dates import utcnow
 bp = Blueprint("lab", __name__, url_prefix="/lab")
 # (endpoint, title, icon, what it does): later stages add theirs.
 tools = [("lab.passages", "Find Passages", "find",
-          "Search the help articles the way Pen Pal does, and see why each passage came up.")]
+          "Search the help articles the way Pen Pal does, and see why each passage came up."),
+         ("lab.tool_list", "Pen Pal's Tools", "tool",
+          "Every tool Claude may call while drafting, with the exact schema it is given.")]
 EXAMPLE = "How long does a GCash refund take?"
 
 
@@ -58,3 +61,16 @@ def embed_waiting():
     flash(f"The passages couldn't be embedded: {problem}" if problem else "Every passage has its vector now.",
           "error" if problem else "message")
     return redirect(url_for("lab.passages"))
+
+
+@bp.get("/tools")
+@auth.login_required
+def tool_list():
+    """The tools exactly as Claude gets them (tools.definitions), grouped by kind."""
+    import json
+
+    from .. import assistant
+    from .. import tools as registry
+    rows = [(tool, json.dumps(tool.definition(), indent=2, ensure_ascii=False)) for tool in registry.TOOLS]
+    return render_template("lab_tools.html", rows=rows, kind_names=registry.KIND_NAMES,
+                           max_steps=assistant.MAX_STEPS)

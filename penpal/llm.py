@@ -28,13 +28,22 @@ Every failure becomes an LLMError with a plain message for the page and a
 least (an auth error is also a status error, which is also an API error), so
 each one gets the right words.
 
+One step of the drafting tool loop (Claude.step, stage 5) is a third kind: no
+structured output (citations need plain text), the tools in a fixed order, and
+EVERY content block returned as a dict, in order: thinking, text with its
+citations, tool_use. assistant.py sends them back unchanged in the next request,
+as Opus 5.5 requires (it checks that earlier turns, thinking included, come back
+exactly as they were). It isn't streamed: drafts run in the background.
+
 FakeClaude has the same methods. It answers in tests (always), and in
 **practice mode** when no ANTHROPIC_API_KEY is set, so the whole app can be
 tried for free.
 """
 import json
+import os
 from dataclasses import dataclass, field
 from functools import lru_cache
+from pathlib import Path
 
 from . import pricing
 
@@ -81,6 +90,31 @@ class Answer:
         return pricing.cost_micros(self.model, self.input_tokens, self.output_tokens, self.cache_read, self.cache_write)
 
 
+@dataclass
+class Step:
+    """One request of the tool loop: every content block (dicts, in order, to send back
+    unchanged), why it stopped, and what it cost."""
+    content: list
+    stop_reason: str
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read: int = 0
+    cache_write: int = 0
+    fallback_used: bool = False
+
+    @property
+    def tool_uses(self):
+        return [block for block in self.content if block.get("type") == "tool_use"]
+
+    @property
+    def text(self):
+        return text_of(self.content)
+
+    def cost_micros(self):
+        return pricing.cost_micros(self.model, self.input_tokens, self.output_tokens, self.cache_read, self.cache_write)
+
+
 class LLMError(Exception):
     """Claude couldn't give an answer. `message` is for people; `code` for the Quality Lab."""
 
@@ -108,10 +142,12 @@ def text_of(content):
 class Claude:
     practice = False
 
-    def __init__(self, api_key):
+    def __init__(self, api_key=None):
         import anthropic
         self._anthropic = anthropic
-        self.client = anthropic.Anthropic(api_key=api_key, timeout=TIMEOUT_SECONDS, max_retries=2)
+        # No key: the SDK uses the `ant auth login` sign-in on this computer.
+        extra = {"api_key": api_key} if api_key else {}
+        self.client = anthropic.Anthropic(timeout=TIMEOUT_SECONDS, max_retries=2, **extra)
 
     def count_tokens(self, model, system, messages, shape):
         """What the request would cost in input tokens, asked before sending it (free)."""
@@ -174,6 +210,30 @@ class Claude:
                               for entry in (getattr(usage, "iterations", None) or [])))
         yield "answer", check_stop(answer, getattr(final, "stop_details", None))
 
+    def step(self, model, system, messages, tools, effort=EFFORT):
+        """One request of the tool loop. tool_choice stays "auto": Opus 5.5 refuses a forced
+        tool call (400), so the loop checks for set_triage itself. The whole prompt is marked
+        for the prompt cache (top-level cache_control): each step re-sends the earlier ones,
+        which are then read back for a small part of the price."""
+        extra = {"betas": [FALLBACK_BETA], "fallbacks": "default"} if pricing.model(model).fallback else {}
+        try:
+            response = self.client.beta.messages.create(
+                model=model, max_tokens=MAX_TOKENS, system=system, messages=messages, tools=tools,
+                output_config={"effort": effort}, cache_control={"type": "ephemeral"}, **extra)
+        except self._anthropic.APIError as error:
+            raise self._translate(error) from error
+        usage = response.usage
+        step = Step(
+            content=[block.to_dict() for block in response.content], stop_reason=response.stop_reason or "",
+            model=response.model or model, input_tokens=usage.input_tokens or 0,
+            output_tokens=usage.output_tokens or 0,
+            cache_read=getattr(usage, "cache_read_input_tokens", 0) or 0,
+            cache_write=getattr(usage, "cache_creation_input_tokens", 0) or 0,
+            fallback_used=any(getattr(entry, "type", "") == "fallback_message"
+                              for entry in (getattr(usage, "iterations", None) or [])))
+        # Before anything is used: a refused or cut-off turn may hold a half-written tool call.
+        return check_stop(step, getattr(response, "stop_details", None))
+
     def _translate(self, error):
         a = self._anthropic
         # Most specific first: AuthenticationError is an APIStatusError, which is an APIError.
@@ -206,7 +266,7 @@ def check_stop(reply, stop_details=None):
         raise LLMError("refusal", "Claude declined to answer this"
                        + (f" (its safety check: {category})." if category else "."), reply=reply)
     if reply.stop_reason == "max_tokens":
-        raise LLMError("max_tokens", "Claude's answer was cut off because it was too long. Try a shorter question.",
+        raise LLMError("max_tokens", "Claude's answer was cut off because it was too long.",
                        reply=reply)
     return reply
 
@@ -224,6 +284,11 @@ class FakeClaude:
     # For stream_answer, used in order like `script`: None (the practice answer), a list of
     # (sentence, words to cite) pairs, a plain str (no citations), or an LLMError.
     answers: list | None = None
+    # For step (the tool loop), used in order: a list of content blocks (a tool_use without an
+    # "id" gets one), a str (a text reply), a (stop_reason, blocks) tuple, an LLMError, or a
+    # function of (messages, tools) giving one of those. None, or when it runs out: the
+    # practice agent (practice_agent.py) decides.
+    steps: list | None = None
 
     def count_tokens(self, model, system, messages, shape):
         return int((len(json.dumps(system)) + len(json.dumps(messages))) * self.tokens_per_char)
@@ -246,6 +311,33 @@ class FakeClaude:
                       input_tokens=self.count_tokens(model, system, messages, shape), output_tokens=len(text) // 4)
         return check_stop(reply)
 
+
+    def step(self, model, system, messages, tools, effort=EFFORT):
+        done = sum(1 for call in self.calls if call.get("kind") == "step")
+        # A copy: the loop goes on adding to `messages`, and tests look at what each step saw.
+        self.calls.append({"kind": "step", "model": model, "system": system, "messages": json.loads(json.dumps(messages)),
+                           "tools": tools, "effort": effort})
+        plan = self.steps[done] if self.steps and done < len(self.steps) else None
+        if callable(plan):
+            plan = plan(messages, tools)
+        if isinstance(plan, LLMError):
+            raise plan
+        if plan is None:
+            from .practice_agent import next_step
+            plan = next_step(messages, system)
+        stop_reason = None
+        if isinstance(plan, tuple):
+            stop_reason, plan = plan
+        content = [{"type": "text", "text": plan}] if isinstance(plan, str) else [dict(block) for block in plan]
+        for n, block in enumerate(content):
+            if block.get("type") == "tool_use" and "id" not in block:
+                block["id"] = f"toolu_practice_{done + 1}_{n + 1}"
+        if stop_reason is None:
+            stop_reason = "tool_use" if any(block.get("type") == "tool_use" for block in content) else "end_turn"
+        step = Step(content, stop_reason, model,
+                    input_tokens=int((len(json.dumps(system)) + len(json.dumps(messages))) * self.tokens_per_char),
+                    output_tokens=len(json.dumps(content)) // 4)
+        return check_stop(step)
 
     def stream_answer(self, model, system, messages, effort=EFFORT):
         asked = sum(1 for call in self.calls if call.get("kind") == "answer")
@@ -322,17 +414,35 @@ def scripted_answer(results, plan):
     return blocks
 
 
+def signed_in():
+    """True when someone ran `ant auth login` on this computer. Only checks that its two
+    files exist: they are never opened here (the SDK reads them itself)."""
+    if os.environ.get("ANTHROPIC_CONFIG_DIR"):
+        base = Path(os.environ["ANTHROPIC_CONFIG_DIR"])
+    elif os.name == "nt" and os.environ.get("APPDATA"):
+        base = Path(os.environ["APPDATA"]) / "Anthropic"
+    else:
+        base = Path.home() / ".config" / "anthropic"
+    profile = f"{os.environ.get('ANTHROPIC_PROFILE', 'default')}.json"
+    return (base / "configs" / profile).is_file() and (base / "credentials" / profile).is_file()
+
+
 def client_for(app):
-    """The real Claude when there is a key, else the practice stand-in. Made once per app.
-    Tests put their own FakeClaude on app.extensions["claude"] first."""
+    """The real Claude with a key or a sign-in, else the practice stand-in. Made once per app.
+    Tests put their own FakeClaude on app.extensions["claude"] first (and never use a sign-in)."""
     if "claude" not in app.extensions:
         key = app.config.get("ANTHROPIC_API_KEY")
-        app.extensions["claude"] = Claude(key) if key else FakeClaude()
+        if key:
+            app.extensions["claude"] = Claude(key)
+        elif app.config.get("USE_SIGN_IN", True) and signed_in():
+            app.extensions["claude"] = Claude()
+        else:
+            app.extensions["claude"] = FakeClaude()
     return app.extensions["claude"]
 
 
 def is_practice(app):
-    """True when answers are the free practice ones (no API key): no money, no limits."""
+    """True when answers are the free practice ones (no key, no sign-in): no money, no limits."""
     return client_for(app).practice
 
 

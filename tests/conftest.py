@@ -41,6 +41,8 @@ def make_app(tmp_path, with_desk=True, **config):
         "BASE_URL": "http://localhost",
         # Never the real Claude, Voyage or the internet in tests: the practice stand-ins answer instead.
         "ANTHROPIC_API_KEY": "",
+        "USE_SIGN_IN": False,      # never this computer's `ant auth login`
+        "DEMO_DRAFTS": False,      # the demo's 20 practice drafts take a second: tests that need them turn them on
         "VOYAGE_API_KEY": "",
         **config,
     })

@@ -29,8 +29,15 @@ PHONE = {"width": 390, "height": 844}
 
 
 def shot(page, name, full=False):
+    """A full shot makes the window as tall as the page, so the fixed sidebar reaches the bottom."""
     time.sleep(0.4)
-    page.screenshot(path=str(OUT / f"{name}.png"), full_page=full)
+    size = page.viewport_size
+    if full:
+        page.set_viewport_size({"width": size["width"],
+                                "height": max(size["height"], page.evaluate("document.documentElement.scrollHeight"))})
+        time.sleep(0.2)
+    page.screenshot(path=str(OUT / f"{name}.png"))
+    page.set_viewport_size(size)
     print("saved", name)
 
 
@@ -108,6 +115,16 @@ def main():
         shot(page, "inbox")
         open_ticket(page, "WHERE IS MY ORDER??")
         shot(page, "ticket")
+        # Pen Pal's draft with its timeline open, a ticket not drafted yet, and the tools.
+        go(page, "/inbox")
+        open_ticket(page, "Returning the rattan chair")
+        page.click(".timeline summary")
+        shot(page, "draft", full=True)
+        go(page, "/inbox")
+        open_ticket(page, "Follow up: HH-10458")
+        shot(page, "ticket-undrafted")
+        go(page, "/lab/tools")
+        shot(page, "lab-tools", full=True)
         go(page, "/customers")
         page.click("a.row-title:has-text('Ana Villanueva')")
         page.wait_for_load_state("networkidle")
@@ -149,6 +166,11 @@ def main():
         shot(phone, "phone-inbox")
         open_ticket(phone, "Placemats arrived broken")
         shot(phone, "phone-ticket")
+        go(phone, "/inbox")
+        open_ticket(phone, "Returning the rattan chair")
+        phone.locator(".draft-card").scroll_into_view_if_needed()
+        phone.evaluate("window.scrollBy(0, -84)")  # below the phone's top bar
+        shot(phone, "phone-draft")
         go(phone, "/lab/passages")
         phone.locator(".passage-list").scroll_into_view_if_needed()
         phone.evaluate("window.scrollBy(0, -84)")  # below the phone's top bar

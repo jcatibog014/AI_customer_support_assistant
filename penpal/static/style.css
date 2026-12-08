@@ -554,6 +554,60 @@ mark { background: var(--highlight); color: var(--ink); padding: 0 .1em; border-
 .scores dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .timings { margin-top: .75rem; }
 
+/* ---------- Inbox, tickets and customers ---------- */
+.tab-count { font-size: .78rem; font-weight: 600; min-width: 1.4rem; padding: 0 .35rem; border-radius: 999px; text-align: center;
+             background: var(--surface-2); color: var(--muted); }
+.tabs a[aria-current="page"] .tab-count { background: var(--on-accent); color: var(--accent); }
+.filter-bar.wide { max-width: 52rem; }
+.filter-bar select { width: auto; flex: none; }
+.pill-status-open { background: var(--pen-soft); color: var(--pen-ink); border-color: transparent; }
+.pill-status-waiting { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.pill-status-closed, .pill-order-cancelled { color: var(--muted); }
+.pill-order-paid, .pill-order-packed, .pill-order-shipped { background: var(--accent-soft); color: var(--link); border-color: transparent; }
+.pill-order-delivered { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.ticket-list { list-style: none; margin: 0; padding: 0; }
+.ticket-row { display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto; gap: .3rem 1rem; align-items: start;
+              padding: .85rem 1.25rem; border-bottom: 1px solid var(--rule); }
+.ticket-row:last-child { border-bottom: 0; }
+.ticket-number { font-family: var(--mono); font-size: .875rem; color: var(--muted); padding-top: .15rem; }
+.ticket-main { min-width: 0; }
+.ticket-main .row-title { font-weight: 600; margin-right: .35rem; }
+.ticket-snippet { margin: .2rem 0 0; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+.ticket-meta { display: grid; justify-items: end; gap: .3rem; }
+.ticket-who { font-weight: 600; font-size: .9rem; }
+.ticket-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .35rem .5rem; }
+.ticket-facts { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin: -.5rem 0 1.25rem; }
+.ticket-layout { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 64rem) { .ticket-layout { grid-template-columns: minmax(0, 1fr) 20rem; } }
+.ticket-main-column, .ticket-side { display: grid; gap: 1rem; min-width: 0; }
+.ticket-main-column > .card, .ticket-side > .card, .ticket-main-column .card + .card { margin-top: 0; }
+.thread { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.letter { background: var(--surface); border: 1px solid var(--rule); border-left: 4px solid var(--card-rule);
+          border-radius: var(--radius); box-shadow: var(--shadow); padding: .9rem 1.1rem; }
+.letter-us { border-left-color: var(--ok); }
+.letter-note { background: var(--warn-soft); border-style: dashed; border-left: 4px solid var(--warn); box-shadow: none; }
+.letter-head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; margin: 0 0 .45rem; }
+.letter-body { white-space: pre-line; overflow-wrap: anywhere; }
+.write-card summary { cursor: pointer; font-weight: 600; }
+.write-card summary span { display: inline-flex; align-items: center; gap: .4rem; }
+.write-card[open] summary { margin-bottom: .9rem; }
+.contact-form :is(input, textarea), .write-card textarea, .public-ticket textarea { max-width: none; }
+.trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.contact-form h1, .public-ticket h1 { margin: 0; }
+.public-ticket { width: 100%; max-width: 46rem; margin: 0 auto; display: grid; gap: 1rem; }
+.public-ticket > * { margin: 0; }
+.customer-line { display: grid; gap: .15rem; margin: 0 0 .6rem; }
+.order-mini { list-style: none; margin: 0 0 .5rem; padding: 0; display: grid; gap: .45rem; }
+.order-mini li { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; }
+.order-mini li.is-asked { margin: 0 -.5rem; padding: .25rem .5rem; border-radius: var(--radius); background: var(--highlight); }
+.order-head { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; }
+.order-head h2 { margin: 0; font-size: 1.15rem; }
+.order-items { margin: .75rem 0; }
+.order-items td { padding: .4rem 0; }
+.order-items .total-row td { font-weight: 700; border-bottom: 0; }
+.refund-line { display: flex; align-items: center; gap: .35rem; color: var(--ok); margin: .35rem 0; }
+.rule-line { margin: .75rem 0 0; padding-top: .6rem; border-top: 1px dashed var(--rule); }
+
 @media print {
   .sidebar, .toasts, .head-actions, .no-print { display: none !important; }
   body { background: #fff; }
@@ -583,4 +637,11 @@ mark { background: var(--highlight); color: var(--ink); padding: 0 .1em; border-
   .table-card .article-table td:first-child { flex-basis: 100%; padding: 0; font-size: 1rem; }
   .article-table td:nth-child(2) { color: var(--muted); }
   .article-table td.num { display: none; }
+  /* The Inbox: number and subject on top, the rest on one line under them. */
+  .ticket-row { grid-template-columns: minmax(0, 1fr); padding: .8rem 1rem; }
+  .ticket-number { padding: 0; }
+  .ticket-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; }
+  .ticket-tags { justify-content: flex-start; }
+  .filter-bar.wide { flex-wrap: wrap; }
+  .filter-bar.wide input { flex-basis: 100%; }
 }

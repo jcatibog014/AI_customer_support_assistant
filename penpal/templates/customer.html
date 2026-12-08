@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, sample_tag %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ customer.name }} - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {{ page_head(customer.name, back=url_for('customers.index'), back_label='Customers') }}
+  <p class="ticket-facts">{% if customer.is_sample %}{{ sample_tag() }}{% endif %}
+    <span class="muted">{{ customer.email }}{% if customer.phone %} &middot; {{ customer.phone }}{% endif %}{% if customer.city %} &middot; {{ customer.city }}{% endif %} &middot; customer since {{ customer.created_at|short_day }}</span></p>
+  <div class="ticket-layout">
+    <div class="ticket-main-column">
+      {% for order in customer.orders %}
+        {% set check = checks[order.id] %}
+        <section class="card order-card" id="{{ order.number }}">
+          <div class="order-head">
+            <h2><span class="mono">{{ order.number }}</span></h2>
+            <span class="pill pill-order-{{ order.status }}">{{ order.status|capitalize }}</span>
+            <span class="muted small">Placed {{ order.placed_at|when }} &middot; {{ payment_names[order.payment] }}</span>
+          </div>
+          <table class="table order-items">
+            <tbody>
+              {% for item in order.items %}
+                <tr><td>{{ item.name }}{% if item.quantity > 1 %} &times; {{ item.quantity }}{% endif %}
+                  {% if item.made_to_order %} <span class="pill">Made to order</span>{% endif %}{% if item.final_sale %} <span class="pill pill-warn">Final sale</span>{% endif %}</td>
+                  <td class="num">{{ (item.price_centavos * item.quantity)|pesos }}</td></tr>
+              {% endfor %}
+              <tr><td class="muted">Shipping</td><td class="num muted">{{ order.shipping_centavos|pesos if order.shipping_centavos else 'Free' }}</td></tr>
+              <tr class="total-row"><td>Total</td><td class="num">{{ order_total(order)|pesos }}</td></tr>
+            </tbody>
+          </table>
+          {% if order.shipment %}
+            <p class="small"><strong>{{ order.shipment.courier }}</strong> <span class="mono">{{ order.shipment.tracking_number }}</span> &middot;
+              {{ shipment_names[order.shipment.status] }}{% if order.shipment.status != 'delivered' and order.shipment.expected_by %}, due by {{ order.shipment.expected_by|day }}{% endif %}
+              {% if order.shipment.last_update and order.shipment.last_update != shipment_names[order.shipment.status] %}<span class="muted">&middot; {{ order.shipment.last_update }}</span>{% endif %}</p>
+          {% endif %}
+          {% for refund in order.refunds %}
+            <p class="small refund-line">{{ icon('check', 14) }} Refunded {{ refund.amount_centavos|pesos }} on {{ refund.created_at|short_day }}{% if refund.reason %} &middot; {{ refund.reason }}{% endif %}{% if refund.created_by %} &middot; approved by {{ refund.created_by.name }}{% endif %}</p>
+          {% endfor %}
+          <p class="small muted rule-line">Return rules today: {{ check.explanation }}</p>
+        </section>
+      {% else %}
+        <p class="muted">No orders.</p>
+      {% endfor %}
+    </div>
+    <aside class="ticket-side">
+      <section class="card">
+        <h2 class="side-title">Tickets</h2>
+        {% if tickets %}
+          <ul class="order-mini">
+            {% for ticket in tickets %}
+              <li><a href="{{ url_for('tickets.show', number=ticket.number) }}">#{{ ticket.number }} {{ ticket.subject|truncate(40) }}</a>
+                <span class="pill pill-status-{{ ticket.status }}">{{ ticket.status|capitalize }}</span></li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="muted small">No tickets.</p>
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+{% endblock %}

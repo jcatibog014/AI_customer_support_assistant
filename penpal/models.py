@@ -8,6 +8,8 @@
       ├──< article_categories ──< articles ──< article_versions
       │                          (help articles: a working copy, and every published text)
       ├──< chunks               (the passages of each published version, with vectors, for search)
+      ├──< customers ──< orders ──< order_items, shipments, refunds   (the shop, read by the tools)
+      └──< tickets ──< ticket_messages   (questions from Contact Us, email and Ticket Tock)
 
 Later stages add the help articles, the shop's customers and orders, tickets,
 drafts with their tool calls, and the evaluation suite. Customers never have
@@ -53,6 +55,8 @@ class Desk(Base):
     # The seq of the newest history line (audit.py). Raising it with an UPDATE
     # locks this row, so history lines are written one at a time per desk.
     audit_seq: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # The newest ticket number (tickets.create raises it the same way: one at a time).
+    ticket_seq: Mapped[int] = mapped_column(Integer, default=1000, server_default="1000")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
@@ -324,3 +328,150 @@ class Chunk(Base):
     @property
     def source(self):
         return f"{self.article.slug}#p{self.position}"
+
+
+# ---------- The shop (stage 4): read by the tools, never changed by Claude ----------
+
+class Customer(Base):
+    """Someone who buys from the shop. Customers have no login: they write in, and
+    tickets are matched to them by email."""
+    __tablename__ = "customers"
+    __table_args__ = (UniqueConstraint("desk_id", "email"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(80))
+    email: Mapped[str] = mapped_column(String(254))
+    phone: Mapped[str] = mapped_column(String(30), default="")
+    city: Mapped[str] = mapped_column(String(80), default="")
+    is_sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    orders: Mapped[list["Order"]] = relationship(back_populates="customer", order_by="Order.placed_at.desc()",
+                                                 cascade="all, delete-orphan", passive_deletes=True)
+
+
+class Order(Base):
+    """An order. Money is in CENTAVOS (₱1 = 100), an int.
+
+    status: paid (not packed yet), packed, shipped, delivered, cancelled.
+    payment: gcash, maya, card, bank, cod.
+    """
+    __tablename__ = "orders"
+    __table_args__ = (UniqueConstraint("desk_id", "number"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"))
+    customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id", ondelete="CASCADE"), index=True)
+    number: Mapped[str] = mapped_column(String(20))       # "HH-10482"
+    status: Mapped[str] = mapped_column(String(12), default="paid")
+    payment: Mapped[str] = mapped_column(String(10), default="gcash")
+    placed_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime)
+    shipping_centavos: Mapped[int] = mapped_column(Integer, default=0)
+    address: Mapped[str] = mapped_column(String(200), default="")
+
+    customer: Mapped[Customer] = relationship(back_populates="orders")
+    items: Mapped[list["OrderItem"]] = relationship(back_populates="order", order_by="OrderItem.id",
+                                                    cascade="all, delete-orphan", passive_deletes=True)
+    shipment: Mapped["Shipment | None"] = relationship(back_populates="order", uselist=False,
+                                                       cascade="all, delete-orphan", passive_deletes=True)
+    refunds: Mapped[list["Refund"]] = relationship(back_populates="order", order_by="Refund.created_at",
+                                                   cascade="all, delete-orphan", passive_deletes=True)
+
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    quantity: Mapped[int] = mapped_column(Integer, default=1)
+    price_centavos: Mapped[int] = mapped_column(Integer)     # for one
+    final_sale: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    made_to_order: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+    order: Mapped[Order] = relationship(back_populates="items")
+
+
+class Shipment(Base):
+    """Where an order is. status: packed, in_transit, out_for_delivery, delivered, returned."""
+    __tablename__ = "shipments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), unique=True)
+    courier: Mapped[str] = mapped_column(String(30), default="LBC")
+    tracking_number: Mapped[str] = mapped_column(String(40), default="")
+    status: Mapped[str] = mapped_column(String(20), default="packed")
+    shipped_at: Mapped[datetime | None] = mapped_column(DateTime)
+    expected_by: Mapped[date | None] = mapped_column(Date)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_update: Mapped[str] = mapped_column(String(200), default="")
+
+    order: Mapped[Order] = relationship(back_populates="shipment")
+
+
+class Refund(Base):
+    """Money sent back. Made by a person approving a refund (stage 6), or sample history."""
+    __tablename__ = "refunds"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
+    amount_centavos: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+
+    order: Mapped[Order] = relationship(back_populates="refunds")
+    created_by: Mapped[User | None] = relationship()
+
+
+# ---------- Tickets (stage 4) ----------
+
+class Ticket(Base):
+    """A customer's question and everything said about it.
+
+    channel: web (Contact Us), email, tickettock. status: open (needs a reply),
+    waiting (we replied; waiting for the customer), closed.
+    The customer follows it through a signed link (tokens.make("ticket", id, link_nonce));
+    a new nonce makes the old link stop working.
+    """
+    __tablename__ = "tickets"
+    __table_args__ = (UniqueConstraint("desk_id", "number"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"))
+    number: Mapped[int] = mapped_column(Integer)
+    channel: Mapped[str] = mapped_column(String(12), default="web")
+    external_id: Mapped[str] = mapped_column(String(200), default="")   # the email's Message-ID, Ticket Tock's number
+    customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    email: Mapped[str] = mapped_column(String(254))
+    subject: Mapped[str] = mapped_column(String(200))
+    order_number: Mapped[str] = mapped_column(String(20), default="")   # as the customer typed it
+    status: Mapped[str] = mapped_column(String(10), default="open")
+    link_nonce: Mapped[str] = mapped_column(String(16))
+    is_sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    customer: Mapped[Customer | None] = relationship()
+    messages: Mapped[list["TicketMessage"]] = relationship(back_populates="ticket", order_by="TicketMessage.id",
+                                                           cascade="all, delete-orphan", passive_deletes=True)
+
+
+class TicketMessage(Base):
+    """One message. kind: customer (from the customer), reply (to the customer, sent by a
+    person), note (inside the team only, never shown to the customer)."""
+    __tablename__ = "ticket_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10), default="customer")
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    author_name: Mapped[str] = mapped_column(String(80))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    ticket: Mapped[Ticket] = relationship(back_populates="messages")
+    user: Mapped[User | None] = relationship()

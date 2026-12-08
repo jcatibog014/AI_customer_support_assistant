@@ -1,0 +1,33 @@
+{% extends "help_base.html" %}
+{% from "_macros.html" import csrf, field, textarea %}
+{% from "_icons.html" import icon %}
+{% block title %}Contact Us - {{ g.desk.name }}{% endblock %}
+{% block help_content %}
+  <nav class="crumbs" aria-label="Breadcrumbs"><a href="{{ url_for('help.index') }}">Help Center</a> <span aria-hidden="true">/</span> <span>Contact Us</span></nav>
+  <div class="help-article-layout">
+    <form method="post" class="card paper stack contact-form" novalidate>
+      <h1>Contact Us</h1>
+      <p class="muted">We reply within 1 business day. You will get a private link to follow your question.</p>
+      {{ csrf() }}
+      <div class="field-row">
+        {{ field('name', 'Your name', form.get('name', ''), errors.get('name'), attrs='required maxlength="80" autocomplete="name"') }}
+        {{ field('email', 'Your email', form.get('email', ''), errors.get('email'), type='email', attrs='required maxlength="254" autocomplete="email"') }}
+      </div>
+      {{ field('order_number', 'Order number', form.get('order_number', ''), hint='If it is about an order, like HH-10482', attrs='maxlength="20"') }}
+      {{ field('subject', 'Subject', form.get('subject', ''), errors.get('subject'), attrs='required maxlength="200"') }}
+      {{ textarea('message', 'Your message', form.get('message', ''), errors.get('message'), hint='English, Filipino or Taglish', attrs='required rows="8" maxlength="10000"') }}
+      <label class="trap" aria-hidden="true">Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+      <div class="form-actions"><button class="button" type="submit">{{ icon('send') }} Send message</button></div>
+    </form>
+    <aside class="card help-related">
+      <h2>Before You Write</h2>
+      <p class="muted small">Many answers are already here:</p>
+      <ul class="help-links">
+        <li><a href="{{ url_for('help.search_page', q='where is my order') }}">Where is my order?</a></li>
+        <li><a href="{{ url_for('help.search_page', q='return refund') }}">Returns and refunds</a></li>
+        <li><a href="{{ url_for('help.search_page', q='GCash payment problem') }}">GCash payment problems</a></li>
+      </ul>
+    </aside>
+  </div>
+{% endblock %}
+{% block still_need_help %}{% endblock %}

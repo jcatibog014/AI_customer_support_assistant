@@ -36,6 +36,8 @@ INVITE_MADE, INVITE_CANCELLED, JOINED = "invite_made", "invite_cancelled", "join
 SETTING_CHANGED = "setting_changed"
 # Help articles:
 ARTICLE_PUBLISHED, ARTICLE_UNPUBLISHED, ARTICLE_DELETED = "article_published", "article_unpublished", "article_deleted"
+# Tickets:
+REPLY_SENT, TICKET_STATUS = "reply_sent", "ticket_status"
 
 LIMITS = {"actor_name": 80, "verb": 30, "field": 30, "old_value": 200, "new_value": 200, "note": 300}
 

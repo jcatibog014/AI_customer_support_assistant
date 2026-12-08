@@ -10,5 +10,7 @@
 {%- elif v == 'article_published' -%}published version {{ line.new_value }} of the article “{{ line.note }}”.
 {%- elif v == 'article_unpublished' -%}took the article “{{ line.note }}” off the Help Center.
 {%- elif v == 'article_deleted' -%}deleted the article “{{ line.note }}”.
+{%- elif v == 'reply_sent' -%}sent a reply on ticket #{{ line.new_value }}{% if line.note %} ({{ line.note }}){% endif %}.
+{%- elif v == 'ticket_status' -%}marked ticket {{ line.note }} {{ line.new_value }} (was {{ line.old_value }}).
 {%- else -%}{{ line.verb.replace('_', ' ') }}{% if line.note %}: {{ line.note }}{% endif %}.
 {%- endif -%}

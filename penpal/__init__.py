@@ -96,20 +96,24 @@ def create_app(test_config=None):
     from . import audit, auth, db, formatting, seed
     from .models import A_ROLE, ROLE_NAMES
     from .views import articles as articles_view
-    from .views import help, home, lab, settings
+    from .views import contact, customers, help, home, lab, settings
+    from .views import tickets as tickets_view
 
     db.init_app(app)
     auth.init_app(app)
     audit.init_app(app)
     formatting.init_app(app)
     # auth comes first: its before_request (load_user) must run before the others'.
-    for blueprint in (auth.bp, home.bp, articles_view.bp, help.bp, lab.bp, settings.bp):
+    for blueprint in (auth.bp, home.bp, tickets_view.bp, customers.bp, articles_view.bp, help.bp, contact.bp,
+                      lab.bp, settings.bp):
         app.register_blueprint(blueprint)
 
     from .dates import utcnow
-    from . import articles, indexing
+    from . import articles, indexing, shop_samples  # noqa: F401 (shop_samples registers the demo filler)
     indexing.init_app(app)
     app.jinja_env.filters["article_summary"] = articles.summary
+    from . import shop
+    app.jinja_env.filters["pesos"] = shop.pesos
     app.jinja_env.globals.update(
         APP_NAME=APP_NAME, TAGLINE=TAGLINE, now=utcnow, zip=zip, ROLE_NAMES=ROLE_NAMES, A_ROLE=A_ROLE,
         VIEW_AS_CHOICES=[(role, name.split()[0]) for role, name, _ in seed.PEOPLE],

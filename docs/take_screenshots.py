@@ -59,6 +59,12 @@ def open_article(page, title):
     page.wait_for_load_state("networkidle")
 
 
+def open_ticket(page, subject):
+    page.click(f".ticket-row a:has-text('{subject}')")
+    page.wait_for_load_state("networkidle")
+    close_toasts(page)
+
+
 def view_as(page, role):
     with page.expect_navigation():
         page.select_option(".view-as select", role)  # app.js sends the form at once
@@ -97,6 +103,21 @@ def main():
         shot(page, "find-passages")
         go(page, "/lab/passages?q=Do+you+have+a+store+in+Cebu%3F&mode=hybrid&k=3")
         shot(page, "find-passages-weak")
+        # The Inbox, a ticket (with a note for the team), a customer, and what the customer sees.
+        go(page, "/inbox")
+        shot(page, "inbox")
+        open_ticket(page, "WHERE IS MY ORDER??")
+        shot(page, "ticket")
+        go(page, "/customers")
+        page.click("a.row-title:has-text('Ana Villanueva')")
+        page.wait_for_load_state("networkidle")
+        shot(page, "customer", full=True)
+        go(page, "/contact")
+        shot(page, "contact")
+        go(page, "/inbox?status=closed")
+        open_ticket(page, "Do you ship to Batanes?")
+        go(page, page.get_attribute("a:has-text('See what the customer sees')", "href").replace(BASE, ""))
+        shot(page, "ticket-link")
         go(page, "/home")
         view_as(page, "admin")
         go(page, "/settings/desk")
@@ -111,6 +132,9 @@ def main():
         shot(dark, "home-dark")
         go(dark, "/help/a/our-return-policy")
         shot(dark, "help-article-dark")
+        go(dark, "/inbox")
+        open_ticket(dark, "WHERE IS MY ORDER??")
+        shot(dark, "ticket-dark")
         dark.close()
 
         phone = browser.new_page(viewport=PHONE, color_scheme="light", has_touch=True, is_mobile=True, device_scale_factor=2)
@@ -121,6 +145,10 @@ def main():
         shot(phone, "phone-help-center")
         go(phone, "/articles")
         shot(phone, "phone-articles")
+        go(phone, "/inbox")
+        shot(phone, "phone-inbox")
+        open_ticket(phone, "Placemats arrived broken")
+        shot(phone, "phone-ticket")
         go(phone, "/lab/passages")
         phone.locator(".passage-list").scroll_into_view_if_needed()
         phone.evaluate("window.scrollBy(0, -84)")  # below the phone's top bar

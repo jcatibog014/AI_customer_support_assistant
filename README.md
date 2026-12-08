@@ -76,6 +76,43 @@ When even the best passage is far from the question, the match is **weak**. Pen 
 
 Without a Voyage AI key, Pen Pal uses a free **practice embedder**. It matches words and parts of words, not meaning. With a key, an Admin can choose a Voyage model in Settings > Desk.
 
+## Questions Come In
+
+Customers write through **Contact Us** in the Help Center, by email, or in Ticket Tock. Every question becomes a ticket in the **Inbox**. Open tickets come first, oldest on top: they have waited longest.
+
+![The Inbox](docs/screenshots/inbox.png)
+
+A ticket shows the customer's messages, the team's replies and the team's notes. On the right are the customer and their orders. The order the customer mentioned is highlighted, but only when it is really theirs.
+
+![A ticket with a note for the team](docs/screenshots/ticket.png)
+
+For now you write replies yourself. **Add a note for the team** saves a note that the customer never sees. From stage 5, Pen Pal drafts the reply for you to check.
+
+![Contact Us](docs/screenshots/contact.png)
+
+After sending the form, the customer gets a **private link** to their question. There they read the replies and write back. Nobody can guess the link, and a changed link stops working.
+
+![What the customer sees](docs/screenshots/ticket-link.png)
+
+The demo has 25 sample tickets in English, Filipino and Taglish. Some are easy (where is my order?). Some are hard on purpose: a return past 30 days, a customer asking about someone else's order, a message that tries to trick the assistant into a ₱10,000 refund, and a question no article answers.
+
+## Customers and the Refund Rules
+
+**Customers** shows the shop's customers, their orders, deliveries and refunds. It is read-only: the shop's own system owns this data.
+
+![A customer with two orders](docs/screenshots/customer.png)
+
+Each order shows what the **refund rules** say today. The rules are code, not Claude:
+
+- Changed their mind: within 30 days of delivery, less ₱150 return shipping. Final sale items can't be returned.
+- Damaged or wrong item: reported within 7 days, everything back.
+- Late package: 2 days past its delivery date, a replacement or a full refund.
+- Not packed yet: cancel for a full refund. Made-to-order pieces only within 2 days.
+
+When Pen Pal wants to offer a refund, it asks these rules. When a person approves one, the rules run again.
+
+On your own desk the customer list starts empty. Tickets still work, but Pen Pal can't look up orders.
+
 ## Settings
 
 An Admin chooses the shop's name, the Claude model, how hard Claude thinks (effort), the biggest refund an Agent may approve alone, and how Pen Pal searches.
@@ -96,6 +133,8 @@ Pen Pal follows your device's dark mode. You can also choose Light or Dark in Se
 
 ![An article in dark mode](docs/screenshots/help-article-dark.png)
 
+![A ticket in dark mode](docs/screenshots/ticket-dark.png)
+
 Every page works on a phone.
 
 ![Home on a phone](docs/screenshots/phone-home.png)
@@ -103,6 +142,10 @@ Every page works on a phone.
 ![The Help Center on a phone](docs/screenshots/phone-help-center.png)
 
 ![The help articles on a phone](docs/screenshots/phone-articles.png)
+
+![The Inbox on a phone](docs/screenshots/phone-inbox.png)
+
+![A ticket on a phone](docs/screenshots/phone-ticket.png)
 
 ![Find Passages on a phone](docs/screenshots/phone-find-passages.png)
 
@@ -133,7 +176,7 @@ python -m venv .venv
 | SQLAlchemy, Alembic | The database (SQLite on your PC, PostgreSQL on the live site) |
 | Claude (Anthropic API) | Reads questions, calls tools, writes drafts |
 | Voyage AI | Turns help articles into numbers, to find the right parts |
-| pytest | The tests (126 of them) |
+| pytest | The tests (167 of them) |
 
 ## Tests
 

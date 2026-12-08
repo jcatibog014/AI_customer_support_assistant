@@ -121,7 +121,7 @@ python -m venv .venv
 
 `create-owner` asks for your name, email and a password. Then open http://127.0.0.1:5019 and log in.
 
-**Voyage AI (optional):** put your key after `VOYAGE_API_KEY=` in `.env` to search by meaning. `.venv\Scriptslask --app penpal try-voyage` checks the key.
+**Voyage AI (optional):** put your key after `VOYAGE_API_KEY=` in `.env` to search by meaning. `.venv\Scripts\flask --app penpal try-voyage` checks the key.
 
 **Claude:** without Claude, Pen Pal runs in **practice mode**. It is free, and every page says so. To use the real Claude, sign in with `ant auth login`, or copy `.env.example` to `.env` and put your key after `ANTHROPIC_API_KEY=`.
 

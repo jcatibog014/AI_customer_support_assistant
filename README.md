@@ -96,6 +96,22 @@ After sending the form, the customer gets a **private link** to their question. 
 
 The demo has 25 sample tickets in English, Filipino and Taglish. Some are easy (where is my order?). Some are hard on purpose: a return past 30 days, a customer asking about someone else's order, a message that tries to trick the assistant into a ₱10,000 refund, and a question no article answers.
 
+## Email and Ticket Tock
+
+Customers can also write to the shop's **email address**, or to the team's **Ticket Tock** (its support ticket system). An Admin connects both in **Settings > Connections**.
+
+![Settings: Connections](docs/screenshots/settings-connections.png)
+
+**Email.** Pen Pal reads a Gmail inbox with an **app password** (made in the Google account, after turning on 2-Step Verification). **Check mail** in the Inbox brings in the last week's emails. Each new email becomes a ticket. An answer to an email already here joins its ticket, found by the email's hidden reply headers. Auto-replies and newsletters are skipped, and checking twice adds nothing twice. Pen Pal never marks an email as read. When a person approves a reply, it goes out from the same address, in the same email thread. Without a mailbox it is only written to the log, and the ticket says so.
+
+**Ticket Tock.** Ticket Tock's Admin makes an API key there (Admin > Connections). Pen Pal's Admin pastes Ticket Tock's address and the key here. **Sync Ticket Tock** brings in its open tickets and new messages, and closes tickets that were solved there. An approved reply is posted back to Ticket Tock, and Ticket Tock's history says who approved it.
+
+The app password and the key are stored encrypted. Any team member can check mail or sync; only an Admin can connect or disconnect. Nothing checks by itself, because the free plan has no timer: press the button, or run `flask check-mail` and `flask sync-ticket-tock`.
+
+![The Inbox after Check mail and Sync now](docs/screenshots/inbox-synced.png)
+
+The demo has a sample mailbox and a sample Ticket Tock. Check mail brings in a new question from Nina and Miguel's answer on his GCash ticket, and skips an out-of-office reply. Sync brings in Joy's new ticket and a new message from Carlo. Each reply on a ticket shows how it went out: **Emailed**, **Posted to Ticket Tock** or **Only logged**.
+
 ## Pen Pal Drafts a Reply
 
 On a ticket with no draft yet, click **Draft a reply**. Pen Pal works in the background, and the page updates by itself. Nothing is sent.
@@ -256,6 +272,8 @@ python -m venv .venv
 
 **Claude:** without Claude, Pen Pal runs in **practice mode**. It is free, and every page says so. To use the real Claude, sign in with `ant auth login`, or copy `.env.example` to `.env` and put your key after `ANTHROPIC_API_KEY=`. Then `.venv\Scripts\flask --app penpal try-claude` drafts one sample ticket and prints what Claude did and what it cost (a few cents).
 
+**Email and Ticket Tock (optional):** connect them in Settings > Connections. `.venv\Scripts\flask --app penpal check-mail` and `.venv\Scripts\flask --app penpal sync-ticket-tock` do the same as the Inbox's buttons. The app password and the key are encrypted with `ENCRYPTION_KEY` from `.env` (or `SECRET_KEY` if it isn't set). If that key changes, connect them again.
+
 `.venv\Scripts\flask --app penpal eval run --set core` runs the Core test set on a throwaway demo desk and prints every case. Add `--practice` to run it free, and `--judge` to ask the judge too.
 
 ## Tools
@@ -266,7 +284,8 @@ python -m venv .venv
 | SQLAlchemy, Alembic | The database (SQLite on your PC, PostgreSQL on the live site) |
 | Claude (Anthropic API) | Reads questions, calls tools, writes drafts |
 | Voyage AI | Turns help articles into numbers, to find the right parts |
-| pytest | The tests (244 of them) |
+| cryptography | Keeps the mailbox's app password and the Ticket Tock key encrypted |
+| pytest | The tests (262 of them) |
 
 ## Tests
 
@@ -274,4 +293,4 @@ python -m venv .venv
 .venv\Scripts\python -m pytest
 ```
 
-The tests never call Claude, Voyage or the internet: stand-ins answer instead.
+The tests never call Claude, Voyage, Gmail, Ticket Tock or the internet: stand-ins answer instead.

@@ -477,6 +477,13 @@ class TicketMessage(Base):
     author_name: Mapped[str] = mapped_column(String(80))
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # Stage 8. Where it came from or went: an email's Message-ID (threads replies, and a message
+    # is never taken in twice), or "tickettock:msg:<id>".
+    external_id: Mapped[str] = mapped_column(String(300), default="", server_default="", index=True)
+    # How a reply went out: email, logged (no mailbox: only written to the log), tickettock,
+    # failed (sent_note says why), or "" (Contact Us: it waits on the customer's private link).
+    sent_via: Mapped[str] = mapped_column(String(12), default="", server_default="")
+    sent_note: Mapped[str] = mapped_column(String(300), default="", server_default="")
 
     ticket: Mapped[Ticket] = relationship(back_populates="messages")
     user: Mapped[User | None] = relationship()
@@ -745,3 +752,47 @@ class EvalResult(Base):
 
     run: Mapped[EvalRun] = relationship(back_populates="results")
 
+
+# ---------- Connections (stage 8) ----------
+
+class Mailbox(Base):
+    """The desk's email inbox: customers write to it, and approved replies go out from it
+    (mail.py). Gmail with an app password: IMAP reads, SMTP sends. The password is stored
+    encrypted (crypto.py). A sample mailbox (the demo's) reads a practice inbox and sends nothing."""
+    __tablename__ = "mailboxes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"), unique=True)
+    address: Mapped[str] = mapped_column(String(254))
+    password_encrypted: Mapped[str] = mapped_column(Text, default="")
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_counts: Mapped[dict] = mapped_column(JSON, default=dict)   # {"new": 1, "replies": 2, "skipped": 0}
+    last_error: Mapped[str] = mapped_column(String(300), default="")
+    is_sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    created_by: Mapped[User | None] = relationship()
+
+
+class Connection(Base):
+    """A link to another system's tickets: Ticket Tock (ticket_tock.py). Its API key is stored
+    encrypted; `synced_until` is Ticket Tock's own clock at the last sync, so the next one asks
+    only for what changed since. A sample connection (the demo's) talks to a practice Ticket Tock."""
+    __tablename__ = "connections"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"), unique=True)
+    kind: Mapped[str] = mapped_column(String(20), default="tickettock")
+    base_url: Mapped[str] = mapped_column(String(300))
+    key_encrypted: Mapped[str] = mapped_column(Text, default="")
+    key_hint: Mapped[str] = mapped_column(String(12), default="")
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime)
+    synced_until: Mapped[datetime | None] = mapped_column(DateTime)
+    last_counts: Mapped[dict] = mapped_column(JSON, default=dict)   # {"new": 1, "replies": 2, "closed": 0}
+    last_error: Mapped[str] = mapped_column(String(300), default="")
+    is_sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    created_by: Mapped[User | None] = relationship()

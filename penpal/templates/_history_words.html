@@ -14,6 +14,8 @@
 {%- elif v == 'draft_rejected' -%}rejected Pen Pal's draft on ticket #{{ line.new_value }} ({{ line.note }}).
 {%- elif v == 'action_approved' -%}approved Pen Pal's proposal to {{ line.new_value }} ({{ line.note }}).
 {%- elif v == 'action_declined' -%}declined Pen Pal's proposal to {{ line.new_value }} ({{ line.note }}).
+{%- elif v == 'connection_saved' -%}connected {{ 'the mailbox' if line.field == 'mailbox' else 'Ticket Tock at' }} {{ line.new_value }}.
+{%- elif v == 'connection_removed' -%}disconnected {{ 'the mailbox' if line.field == 'mailbox' else 'Ticket Tock at' }} {{ line.old_value }}.
 {%- elif v == 'ticket_status' -%}marked ticket {{ line.note }} {{ line.new_value }} (was {{ line.old_value }}).
 {%- else -%}{{ line.verb.replace('_', ' ') }}{% if line.note %}: {{ line.note }}{% endif %}.
 {%- endif -%}

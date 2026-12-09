@@ -53,6 +53,9 @@ def create_app(test_config=None):
     app.config.from_mapping(
         # Signs the login cookie and the customers' ticket links. Never change it on the live site.
         SECRET_KEY=os.environ.get("SECRET_KEY", DEV_SECRET_KEY),
+        # Encrypts the mailbox's app password and the Ticket Tock key (crypto.py). Without it,
+        # SECRET_KEY is used. If it changes, the stored ones can't be read: connect them again.
+        ENCRYPTION_KEY=os.environ.get("ENCRYPTION_KEY"),
         # Local SQLite file, in the instance/ folder (git ignores it).
         DATABASE=str(Path(app.instance_path) / "penpal.sqlite"),
         # Set on the live site: then we use PostgreSQL (Neon) instead of SQLite.
@@ -96,7 +99,7 @@ def create_app(test_config=None):
     from . import audit, auth, db, formatting, seed
     from .models import A_ROLE, ROLE_NAMES
     from .views import articles as articles_view
-    from .views import contact, customers, drafts, help, home, lab, settings
+    from .views import connections, contact, customers, drafts, help, home, lab, settings
     from .views import evals as evals_view
     from .views import review as review_view
     from .views import tickets as tickets_view
@@ -107,7 +110,7 @@ def create_app(test_config=None):
     formatting.init_app(app)
     # auth comes first: its before_request (load_user) must run before the others'.
     for blueprint in (auth.bp, home.bp, tickets_view.bp, drafts.bp, review_view.bp, customers.bp, articles_view.bp,
-                      help.bp, contact.bp, lab.bp, evals_view.bp, settings.bp):
+                      help.bp, contact.bp, lab.bp, evals_view.bp, settings.bp, connections.bp):
         app.register_blueprint(blueprint)
 
     from .dates import utcnow
@@ -116,6 +119,10 @@ def create_app(test_config=None):
     from . import assistant, evals
     assistant.init_app(app)  # after indexing: the demo's drafts need the search index
     evals.init_app(app)      # after assistant: the demo's runs judge the drafts people decided
+    from . import mail, ticket_tock
+    mail.init_app(app)
+    ticket_tock.init_app(app)
+    connections.init_app(app)
     app.jinja_env.filters["article_summary"] = articles.summary
     from . import shop
     app.jinja_env.filters["pesos"] = shop.pesos

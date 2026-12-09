@@ -279,9 +279,22 @@ def fill_demo(s, desk, people, moment):
                     "tickettock": f"{2210 + count}"}.get(channel, "")
         ticket = tickets.create(s, desk, name, email, subject, first[3], _hours(moment, first[2]), channel=channel,
                                 order_number=order_number, external_id=external, sample=True)
-        for kind, by, ago, body in messages[1:]:
+        # Email and Ticket Tock messages carry their ids (mail.py, ticket_tock.py), so Check mail and
+        # Sync now thread onto them and never take one in twice.
+        ticket.messages[0].external_id = {"email": external, "tickettock": f"tickettock:{external}:0"}.get(channel, "")
+        for index, (kind, by, ago, body) in enumerate(messages[1:], start=1):
             author = people.get(by)
-            tickets.add_message(s, ticket, kind, author, author.name if author else name, body, _hours(moment, ago))
+            message = tickets.add_message(s, ticket, kind, author, author.name if author else name, body,
+                                          _hours(moment, ago))
+            if channel == "tickettock":
+                message.external_id = f"tickettock:msg:{external}{index:02d}"
+            elif channel == "email":
+                host = "mail" if kind == "customer" else "habihome"
+                message.external_id = f"<sample-{count + 1}-{index}@{host}.example.com>"
+            if kind == "reply" and channel == "email":
+                message.sent_via, message.sent_note = "email", f"Emailed to {email}."
+            elif kind == "reply" and channel == "tickettock":
+                message.sent_via, message.sent_note = "tickettock", f"Posted to Ticket Tock as TT-{external}."
         if status:
             ticket.status = status
     s.flush()

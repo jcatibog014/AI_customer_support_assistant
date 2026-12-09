@@ -6,7 +6,7 @@ and stage 6 the review of Pen Pal's drafts, on this same page.)
 """
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
-from .. import audit, auth, db, shop, tickets
+from .. import audit, auth, db, mail, shop, ticket_tock, tickets
 from ..dates import utcnow
 
 bp = Blueprint("tickets", __name__)
@@ -33,7 +33,8 @@ def index():
     channel = request.args.get("channel", "")
     rows = tickets.listing(s, g.desk, status, query, channel)
     return render_template("inbox.html", rows=rows, status=status, query=query, channel=channel,
-                           counts=tickets.counts(s, g.desk), statuses=tickets.STATUSES, channels=tickets.CHANNELS)
+                           counts=tickets.counts(s, g.desk), statuses=tickets.STATUSES, channels=tickets.CHANNELS,
+                           mailbox=mail.mailbox_of(s, g.desk), connection=ticket_tock.connection_of(s, g.desk))
 
 
 @bp.get("/tickets/<int:number>")

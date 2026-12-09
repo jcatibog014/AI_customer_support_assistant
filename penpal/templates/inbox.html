@@ -1,10 +1,14 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_head, empty, sample_tag %}
+{% from "_macros.html" import page_head, empty, sample_tag, csrf %}
 {% from "_icons.html" import icon %}
 {% block title %}Inbox - {{ APP_NAME }}{% endblock %}
 {% block content %}
   {% call page_head('Inbox') %}
     <a class="button button-quiet" href="{{ url_for('contact.new') }}">{{ icon('external') }} Open Contact Us</a>
+    {% if connection %}<form method="post" action="{{ url_for('connections.sync') }}">{{ csrf() }}<input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+      <button class="button button-quiet" type="submit" title="Bring in new tickets and messages from Ticket Tock">{{ icon('retry') }} Sync Ticket Tock</button></form>{% endif %}
+    {% if mailbox %}<form method="post" action="{{ url_for('connections.check_mail') }}">{{ csrf() }}<input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+      <button class="button button-quiet" type="submit" title="Bring in new emails from {{ mailbox.address }}">{{ icon('inbox') }} Check mail</button></form>{% endif %}
   {% endcall %}
   <ul class="tabs" aria-label="Status">
     {% for value, name in statuses.items() %}

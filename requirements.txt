@@ -8,5 +8,6 @@ anthropic>=0.80  # the Claude API (llm.py): the drafts, the tool loop, the judge
 pydantic>=2.9,<3  # checks every tool's input, and the shape of Claude's structured answers
 numpy>=2,<3  # vectors: the embeddings and the cosine search (embeddings.py)
 voyageai>=0.3,<1  # Voyage AI embeddings for the help articles
+cryptography>=44  # encrypts the mailbox's app password and the Ticket Tock key (Fernet)
 python-dotenv>=1  # reads ANTHROPIC_API_KEY from .env on your PC (flask does this by itself)
 pytest>=8

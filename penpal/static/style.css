@@ -609,7 +609,7 @@ mark { background: var(--highlight); color: var(--ink); padding: 0 .1em; border-
 .rule-line { margin: .75rem 0 0; padding-top: .6rem; border-top: 1px dashed var(--rule); }
 
 /* ---------- Pen Pal's draft ---------- */
-.draft-card { display: grid; gap: .85rem; }
+.draft-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; }
 .draft-card > * { margin: 0; }
 .draft-head { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
 .draft-head .side-title { margin: 0; margin-right: auto; }
@@ -643,8 +643,9 @@ mark { background: var(--highlight); color: var(--ink); padding: 0 .1em; border-
         border-left: 3px solid var(--pen); background: var(--pen-soft); border-radius: 0 var(--radius) var(--radius) 0; }
 .flag svg { flex: none; margin-top: .15rem; color: var(--pen-ink); }
 /* Deciding: edit, reject, draft again, and the main button last. */
-.decide { display: grid; gap: .7rem; padding-top: .9rem; border-top: 1px dashed var(--rule); }
+.decide { display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; padding-top: .9rem; border-top: 1px dashed var(--rule); }
 .decide > * { margin: 0; }
+.decide .button { white-space: normal; text-align: left; max-width: 100%; }   /* "Approve and send to <name>" wraps on a phone */
 .decide-more summary { cursor: pointer; font-weight: 600; }
 .decide-more summary span { display: inline-flex; align-items: center; gap: .4rem; }
 .decide-more[open] summary { margin-bottom: .6rem; }
@@ -801,3 +802,12 @@ mark { background: var(--highlight); color: var(--ink); padding: 0 .1em; border-
   .eval-table th { font-size: .75rem; }
   .eval-table td.num { white-space: nowrap; }
 }
+
+/* Settings > Connections, and how a reply went out. */
+.connection-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem;
+                     padding: .75rem .9rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface-2); margin: .75rem 0; }
+.connection-status p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.connection-form { margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--rule); }
+.letter-note { display: flex; align-items: center; gap: .35rem; margin: .5rem 0 0; color: var(--warn); }
+.page-head .head-actions form { display: contents; }
+

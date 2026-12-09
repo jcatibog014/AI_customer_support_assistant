@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_head, csrf, field, avatar, role_badge %}
 {% from "_icons.html" import icon %}
-{% set titles = {'account': 'Account', 'preferences': 'Preferences', 'desk': 'Desk', 'team': 'Team', 'history': 'History', 'usage': 'Usage'} %}
+{% set titles = {'account': 'Account', 'preferences': 'Preferences', 'desk': 'Desk', 'team': 'Team', 'connections': 'Connections', 'history': 'History', 'usage': 'Usage'} %}
 {% block title %}{{ titles[page] }} - Settings - {{ APP_NAME }}{% endblock %}
 {% block content %}
   {{ page_head('Settings') }}

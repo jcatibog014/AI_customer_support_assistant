@@ -4,6 +4,7 @@
     Preferences      time zone and theme
     Desk             the shop's name, the Claude model, effort levels, the search embedder, the agent refund limit (Admins change them)
     Team             people, roles, invite links (Admins)
+    Connections      the email inbox and Ticket Tock (views/connections.py; Admins connect them)
     History          who did what, with the hash chain checked (Team Leads and Admins)
     Usage            your drafts today, and what the desk has spent
 
@@ -27,6 +28,7 @@ PAGES = (("account", "Account", "user", can.is_agent),
          ("preferences", "Preferences", "settings", can.is_agent),
          ("desk", "Desk", "desk", can.is_agent),
          ("team", "Team", "team", can.can_manage_team),
+         ("connections", "Connections", "link", can.is_agent),
          ("history", "History", "history", can.can_view_history),
          ("usage", "Usage", "gauge", can.is_agent))
 sections = []   # (page, template name, function(s, user) -> dict of template values)

@@ -44,6 +44,7 @@ def make_app(tmp_path, with_desk=True, **config):
         "USE_SIGN_IN": False,      # never this computer's `ant auth login`
         "DEMO_DRAFTS": False,      # the demo's 20 practice drafts take a second: tests that need them turn them on
         "DEMO_EVALS": False,       # the demo's practice eval runs (60 drafts): the eval tests turn them on
+        "DEMO_HISTORY": False,     # the demo's last four weeks (24 closed tickets): the Insights tests turn it on
         "VOYAGE_API_KEY": "",
         **config,
     })

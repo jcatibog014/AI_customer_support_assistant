@@ -32,7 +32,7 @@ from flask import current_app
 from sqlalchemy import select
 
 from . import audit, crypto, tickets
-from .models import Connection, Desk, Ticket, TicketMessage
+from .models import Connection, Desk, Ticket
 
 TIMEOUT = 15
 API = "/api/v1"

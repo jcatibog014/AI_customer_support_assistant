@@ -162,6 +162,11 @@ def main():
         shot(page, "eval-case")
         go(page, "/lab/evals/compare")
         shot(page, "eval-compare", full=True)
+        # Insights: how people decided on the drafts, and the questions no article answers.
+        go(page, "/insights")
+        shot(page, "insights", full=True)
+        go(page, "/insights/gaps")
+        shot(page, "insights-gaps", full=True)
         go(page, "/customers")
         page.click("a.row-title:has-text('Ana Villanueva')")
         page.wait_for_load_state("networkidle")
@@ -201,6 +206,8 @@ def main():
         go(dark, "/inbox")
         open_ticket(dark, "WHERE IS MY ORDER??")
         shot(dark, "ticket-dark")
+        go(dark, "/insights")
+        shot(dark, "insights-dark")
         dark.close()
 
         phone = browser.new_page(viewport=PHONE, color_scheme="light", has_touch=True, is_mobile=True, device_scale_factor=2)
@@ -229,6 +236,10 @@ def main():
         wait_for_evals(phone)
         open_run(phone)
         shot(phone, "phone-eval-run")
+        go(phone, "/insights")
+        phone.locator(".insights-card").first.evaluate("card => card.scrollIntoView()")   # the chart at the top
+        phone.evaluate("window.scrollBy(0, -84)")  # below the phone's top bar
+        shot(phone, "phone-insights")
         phone.close()
         browser.close()
 

@@ -194,6 +194,20 @@ The **judge** is optional: Claude grades each reply for correct, complete and to
 
 On a draft a person sent or rejected, Team Leads and Admins can choose **Add to a test set**: the message becomes a case, and what the person sent becomes its reference. Every run costs money with the real Claude, so only Team Leads and Admins start them, three a day each. The free practice run has no limit. In the demo, Liza and Rina have run Core twice, with a rejected draft added in between, and checked the judge.
 
+## Insights
+
+**Insights** shows how people decided on Pen Pal's drafts in the last 7, 30 or 90 days: how many were sent as written, edited or rejected, how much people changed, why they rejected drafts, how often Pen Pal's proposals were approved, and what a draft costs. Each is also split by the ticket's category, its language and the prompt version, so you can see where Pen Pal needs help. Every chart has its numbers in a table too.
+
+![Insights: Quality](docs/screenshots/insights.png)
+
+In the demo, four weeks of sample decisions tell a story: fewer rejections each week, more edits on Filipino and Taglish tickets (the practice drafts answer in English), and three topics no article covers.
+
+**Article Gaps** lists the questions no help article answers: Pen Pal found no article good enough, or a person rejected its draft for missing information. Alike questions are grouped. A Team Lead or an Admin chooses **Draft an article**: Claude writes one from the customers' questions and what the team said about them, marks what it can't know as **[Check: ...]**, and saves it as a draft. Nothing reaches customers until someone fills it in and publishes it. **Not a gap** sets the tickets aside.
+
+![Article Gaps](docs/screenshots/insights-gaps.png)
+
+Grouping uses the free practice embedder: it compares words, not meaning, so "wholesale" and "bulk" only meet when the messages share other words.
+
 ## Customers and the Refund Rules
 
 **Customers** shows the shop's customers, their orders, deliveries and refunds. It is read-only: the shop's own system owns this data.
@@ -233,6 +247,8 @@ Pen Pal follows your device's dark mode. You can also choose Light or Dark in Se
 
 ![A ticket in dark mode](docs/screenshots/ticket-dark.png)
 
+![Insights in dark mode](docs/screenshots/insights-dark.png)
+
 Every page works on a phone.
 
 ![Home on a phone](docs/screenshots/phone-home.png)
@@ -252,6 +268,8 @@ Every page works on a phone.
 ![Find Passages on a phone](docs/screenshots/phone-find-passages.png)
 
 ![A test run on a phone](docs/screenshots/phone-eval-run.png)
+
+![Insights on a phone](docs/screenshots/phone-insights.png)
 
 ## Run It on Your PC
 
@@ -285,7 +303,7 @@ python -m venv .venv
 | Claude (Anthropic API) | Reads questions, calls tools, writes drafts |
 | Voyage AI | Turns help articles into numbers, to find the right parts |
 | cryptography | Keeps the mailbox's app password and the Ticket Tock key encrypted |
-| pytest | The tests (262 of them) |
+| pytest | The tests (273 of them) |
 
 ## Tests
 

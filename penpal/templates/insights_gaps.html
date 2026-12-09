@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, empty, csrf, sample_tag %}
+{% from "_icons.html" import icon %}
+{% block title %}Article Gaps - Insights - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {{ page_head('Insights') }}
+  {% include "_insights_tabs.html" %}
+  {% set editor = can.can_edit_articles(g.user) %}
+  <p class="muted insights-intro">Questions no help article answers yet: Pen Pal found no article good enough, or a person rejected its draft for missing information. Alike questions are grouped. An article answers them for every customer who asks next, and Pen Pal can cite it.</p>
+
+  {% if gaps %}
+    <ol class="gap-list">
+      {% for gap in gaps %}
+        <li class="card paper gap-card">
+          <div class="gap-head">
+            <h2>{{ gap.title }}</h2>
+            <span class="muted small">{{ plural(gap.items|length, 'ticket') }} &middot; {{ category_names.get(gap.category, gap.category) }}</span>
+          </div>
+          <ul class="gap-tickets">
+            {% for item in gap.items %}
+              <li>
+                <a class="row-title" href="{{ url_for('tickets.show', number=item.ticket.number) }}">#{{ item.ticket.number }} {{ item.ticket.subject }}</a>{% if item.ticket.is_sample %} {{ sample_tag() }}{% endif %}
+                <div class="gap-meta">
+                  {% for kind in item.why %}<span class="pill">{{ why[kind] }}</span>{% endfor %}
+                  <span class="muted small">{{ item.ticket.name }} &middot; {{ item.ticket.created_at|ago }}</span>
+                </div>
+                <p class="gap-question">{{ item.question|truncate(220) }}</p>
+              </li>
+            {% endfor %}
+          </ul>
+          {% if editor %}
+            <div class="form-actions gap-actions">
+              <form method="post" action="{{ url_for('insights.dismiss') }}">{{ csrf() }}
+                {% for item in gap.items %}<input type="hidden" name="ticket" value="{{ item.ticket.id }}">{% endfor %}
+                <button class="button button-quiet" type="submit" title="No article needed: these tickets won't come back here.">{{ icon('x') }} Not a gap</button>
+              </form>
+              <form method="post" action="{{ url_for('insights.draft_article') }}">{{ csrf() }}
+                {% for item in gap.items %}<input type="hidden" name="ticket" value="{{ item.ticket.id }}">{% endfor %}
+                <button class="button" type="submit">{{ icon('pencil') }} Draft an article</button>
+              </form>
+            </div>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+    <p class="muted small gap-note">{% if editor %}{% if practice %}Practice mode: Pen Pal writes an outline with the customers' questions and the team's words, for you to finish. With Claude, it writes the whole article and marks what it can't know as [Check: ...].{% else %}Claude writes the article from the questions and what the team said (one low-effort call), and marks what it can't know as [Check: ...]. It stays a draft until you publish it.{% endif %}{% else %}Team Leads and Admins turn a gap into a help article.{% endif %}</p>
+  {% else %}
+    {{ empty('No Gaps Right Now', "Every question Pen Pal drafted for had a help article that answers it. Questions without one show up here.") }}
+  {% endif %}
+
+  {% if drafted %}
+    <section class="gap-drafted">
+      <h2>Drafted From Gaps</h2>
+      <div class="card table-card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Article</th><th class="num">Tickets</th><th class="hide-small">Drafted</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for article, tickets, who, when in drafted %}
+                <tr>
+                  <td>{% if article %}<a class="row-title" href="{{ url_for('articles.show', article_id=article.id) }}">{{ article.title }}</a>{% if article.is_sample %} {{ sample_tag() }}{% endif %}{% else %}<span class="muted">Deleted</span>{% endif %}</td>
+                  <td class="num">{{ tickets|length }}</td>
+                  <td class="hide-small muted small">{{ when|ago }}{% if who %} by {{ who.name }}{% endif %}</td>
+                  <td>{% if article and article.is_live %}<span class="pill pill-ok">Published</span>{% elif article %}<span class="pill">Draft</span>{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}

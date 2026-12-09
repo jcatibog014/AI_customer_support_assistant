@@ -49,6 +49,7 @@
   --highlight: #fff0a0;
   --series-a: #2f6fb0;
   --series-b: #c0862a;
+  --series-c: #6a4ce2;
   --shadow: 0 1px 2px rgba(60, 45, 25, .10), 0 4px 12px rgba(60, 45, 25, .07);
   --lift: 0 2px 3px rgba(60, 45, 25, .12), 0 8px 18px -6px rgba(60, 45, 25, .24);
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -93,6 +94,7 @@
     --highlight: #5c4f1a;
     --series-a: #5598d8;
     --series-b: #c98d2c;
+    --series-c: #9887ef;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 12px rgba(0, 0, 0, .3);
     --lift: 0 2px 3px rgba(0, 0, 0, .35), 0 8px 18px -6px rgba(0, 0, 0, .6);
   }
@@ -131,6 +133,7 @@
   --highlight: #5c4f1a;
   --series-a: #5598d8;
   --series-b: #c98d2c;
+  --series-c: #9887ef;
   --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 12px rgba(0, 0, 0, .3);
   --lift: 0 2px 3px rgba(0, 0, 0, .35), 0 8px 18px -6px rgba(0, 0, 0, .6);
 }
@@ -811,3 +814,63 @@ mark { background: var(--highlight); color: var(--ink); padding: 0 .1em; border-
 .letter-note { display: flex; align-items: center; gap: .35rem; margin: .5rem 0 0; color: var(--warn); }
 .page-head .head-actions form { display: contents; }
 
+
+/* ---------- Insights (stage 9) ----------
+   Charts are SVG with sizes in attributes (the CSP allows no style attributes). Colors:
+   --series-a sent as written, --series-b edited, --series-c rejected, checked with the
+   dataviz validator in light and dark. A 2px stroke in the card's color is the gap between
+   stacked pieces. Every chart has its numbers in a table too. */
+.insights-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: 1rem; }
+.insights-bar p { margin: 0; }
+.insights-bar .tabs { margin: 0; }
+.tabs-small a { min-height: 2rem; padding: 0 .75rem; font-size: .9rem; }
+.insights-tiles { margin-bottom: 1rem; }
+.tile-a { border-top: 3px solid var(--series-a); }
+.tile-b { border-top: 3px solid var(--series-b); }
+.tile-c { border-top: 3px solid var(--series-c); }
+.insights-card { margin-top: 1rem; }
+.insights-card h2 { margin: 0; font-size: 1.15rem; }
+.insights-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .75rem; }
+.insights-card .tabs { margin-bottom: .5rem; }
+.viz-legend { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin: 0; padding: 0; list-style: none; font-size: .85rem; color: var(--muted); }
+.viz-legend li { display: inline-flex; align-items: center; gap: .4rem; }
+.swatch { width: .8rem; height: .8rem; border-radius: 3px; flex: none; }
+.swatch-a { background: var(--series-a); }
+.swatch-b { background: var(--series-b); }
+.swatch-c { background: var(--series-c); }
+.viz { display: block; overflow: visible; }
+.viz-a, .viz-b, .viz-c { stroke: var(--surface); stroke-width: 2px; }
+.viz-a { fill: var(--series-a); }
+.viz-b { fill: var(--series-b); }
+.viz-c { fill: var(--series-c); }
+.viz-axis { stroke: var(--rule); stroke-width: 1px; }
+.viz-value { fill: var(--ink); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.viz-tick { fill: var(--muted); font-size: 11px; }
+.viz-target { fill: transparent; }
+.viz-hit:hover .viz-target { fill: var(--surface-2); }
+.viz-table { margin-top: .5rem; }
+.viz-table summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+.viz-table[open] summary { margin-bottom: .5rem; }
+.split-table td, .split-table th { vertical-align: middle; }
+.split-bar-head, .split-bar { width: 40%; min-width: 6rem; }
+.bar-table { width: 100%; }
+.bar-table .bar-name { width: 45%; }
+.bar-table td { vertical-align: middle; }
+.bar-table .bar-cell { width: 45%; }
+.block { display: block; }
+.insights-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1rem; }
+@media (min-width: 64rem) { .insights-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.insights-intro { max-width: 52rem; }
+.gap-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+.gap-card { margin-top: 0; }
+.gap-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; }
+.gap-head h2 { margin: 0; font-size: 1.15rem; }
+.gap-tickets { list-style: none; margin: .75rem 0 0; padding: 0; }
+.gap-tickets > li { padding: .6rem 0; border-top: 1px dashed var(--rule); min-width: 0; }
+.gap-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; margin-top: .25rem; }
+.gap-question { margin: .35rem 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.gap-actions { margin-top: .75rem; }
+.gap-actions form { display: contents; }
+.gap-drafted { margin-top: 1.5rem; }
+.gap-drafted h2 { font-size: 1.15rem; }
+.gap-note { margin-top: .75rem; }

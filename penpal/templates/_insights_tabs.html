@@ -1,0 +1,4 @@
+<ul class="tabs" aria-label="Insights">
+  <li><a href="{{ url_for('insights.index') }}"{% if request.endpoint == 'insights.index' %} aria-current="page"{% endif %}>Quality</a></li>
+  <li><a href="{{ url_for('insights.gap_list') }}"{% if request.endpoint == 'insights.gap_list' %} aria-current="page"{% endif %}>Article Gaps <span class="tab-count">{{ gap_count }}</span></a></li>
+</ul>

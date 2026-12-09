@@ -11,6 +11,8 @@
       ├──< customers ──< orders ──< order_items, shipments, refunds   (the shop, read by the tools)
       ├──< test_sets ──< test_cases       (the eval suite: tickets with known right answers)
       ├──< eval_runs ──< eval_results     (one run of a set, or of the judge, with every check)
+      ├──  mailboxes, connections         (the email inbox and Ticket Tock, with encrypted secrets)
+      ├──< gap_tickets                    (tickets the Article Gap Finder drafted an article from, or set aside)
       └──< tickets ──< ticket_messages   (questions from Contact Us, email and Ticket Tock)
                  └──< drafts ──< tool_calls, draft_citations, proposed_actions, reviews
                                  (Pen Pal's drafts: what it looked up, what it cited, what it proposes,
@@ -796,3 +798,23 @@ class Connection(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     created_by: Mapped[User | None] = relationship()
+
+
+# ---------- The Article Gap Finder (stage 9) ----------
+
+class GapTicket(Base):
+    """A ticket the Article Gap Finder is done with. status: drafted (an article was drafted
+    from it and its group; `article_id`) or dismissed (a person said no article is needed)."""
+    __tablename__ = "gap_tickets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"), index=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), unique=True)
+    status: Mapped[str] = mapped_column(String(10))
+    article_id: Mapped[int | None] = mapped_column(ForeignKey("articles.id", ondelete="SET NULL"), index=True)
+    decided_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    ticket: Mapped[Ticket] = relationship()
+    article: Mapped[Article | None] = relationship()
+    decided_by: Mapped[User | None] = relationship()

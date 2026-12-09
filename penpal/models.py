@@ -14,9 +14,11 @@
       ├──  mailboxes, connections         (the email inbox and Ticket Tock, with encrypted secrets)
       ├──< gap_tickets                    (tickets the Article Gap Finder drafted an article from, or set aside)
       └──< tickets ──< ticket_messages   (questions from Contact Us, email and Ticket Tock)
-                 └──< drafts ──< tool_calls, draft_citations, proposed_actions, reviews
-                                 (Pen Pal's drafts: what it looked up, what it cited, what it proposes,
-                                  and what a person decided)
+                 ├──< drafts ──< tool_calls, draft_citations, proposed_actions, reviews
+                 │               (Pen Pal's drafts: what it looked up, what it cited, what it proposes,
+                 │                and what a person decided)
+                 ├──< translations       (a message or a draft in English, made once and kept)
+                 └──< replays            (the ticket drafted again with other settings, on a hidden copy)
 
 Later stages add the help articles, the shop's customers and orders, tickets,
 drafts with their tool calls, and the evaluation suite. Customers never have
@@ -514,6 +516,7 @@ class Draft(Base):
     prompt_version: Mapped[str] = mapped_column(String(20), default="v1")
     model: Mapped[str] = mapped_column(String(60), default="")
     effort: Mapped[str] = mapped_column(String(10), default="medium")
+    top_k: Mapped[int] = mapped_column(Integer, default=5, server_default="5")   # passages per search (a replay may change it)
     practice: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     instruction: Mapped[str] = mapped_column(Text, default="")      # "Regenerate" asks with one (stage 6)
     text: Mapped[str] = mapped_column(Text, default="")
@@ -818,3 +821,55 @@ class GapTicket(Base):
     ticket: Mapped[Ticket] = relationship()
     article: Mapped[Article | None] = relationship()
     decided_by: Mapped[User | None] = relationship()
+
+
+class Translation(Base):
+    """A message or a draft in English, for a team member who doesn't read the customer's language.
+    kind: message (a TicketMessage) or draft (a Draft's reply); `ref_id` is that row's id. Made once
+    (a low-effort Claude call, or the practice word list) and kept."""
+    __tablename__ = "translations"
+    __table_args__ = (UniqueConstraint("kind", "ref_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"), index=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    ref_id: Mapped[int] = mapped_column(Integer)
+    language: Mapped[str] = mapped_column(String(10), default="")
+    english: Mapped[str] = mapped_column(Text, default="")
+    practice: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    cost_micros: Mapped[int] = mapped_column(Integer, default=0)
+    is_sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    created_by: Mapped[User | None] = relationship()
+
+
+class Replay(Base):
+    """A ticket drafted again with other settings (prompt version, model, effort, top-k), to compare
+    with the draft it had. The replay runs on a hidden copy of the ticket (`copy_id`, a closed ticket
+    with a number below 0), so its draft can never be sent and its proposals never reach a person.
+    `base_draft_id` is the draft it is compared with; `draft_id` the replay's own."""
+    __tablename__ = "replays"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"), index=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    copy_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"), index=True)
+    base_draft_id: Mapped[int | None] = mapped_column(ForeignKey("drafts.id", ondelete="SET NULL"), index=True)
+    draft_id: Mapped[int | None] = mapped_column(ForeignKey("drafts.id", ondelete="SET NULL"), index=True)
+    prompt_version: Mapped[str] = mapped_column(String(20), default="v1")
+    model: Mapped[str] = mapped_column(String(60), default="")
+    effort: Mapped[str] = mapped_column(String(10), default="medium")
+    top_k: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
+    note: Mapped[str] = mapped_column(String(300), default="")
+    is_sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    ticket: Mapped[Ticket] = relationship(foreign_keys=[ticket_id])
+    copy: Mapped[Ticket | None] = relationship(foreign_keys=[copy_id])
+    base_draft: Mapped[Draft | None] = relationship(foreign_keys=[base_draft_id])
+    draft: Mapped[Draft | None] = relationship(foreign_keys=[draft_id])
+    created_by: Mapped[User | None] = relationship()

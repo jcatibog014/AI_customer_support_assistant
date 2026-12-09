@@ -163,7 +163,15 @@ Each proposal is approved or declined on its own, **before** the reply can go: t
 
 Every decision is a line in the team's **history**, which is chained so that a changed or deleted line shows.
 
-In the demo, most open tickets already have a practice draft. The three newest don't, so you can click **Draft a reply** yourself. Paolo has already decided three: one sent with his changes, one sent after approving a replacement, and one rejected. Practice drafts are written by a free stand-in that matches keywords. It writes only in English and copies sentences from the articles. The real Claude writes in the customer's own words and language.
+In the demo, most open tickets already have a practice draft. The three newest don't, so you can click **Draft a reply** yourself. Paolo has already decided three: one sent with his changes, one sent after approving a replacement, and one rejected. Practice drafts are written by a free stand-in that matches keywords. It greets and signs off in the customer's language, but copies its facts from the English articles. The real Claude writes the whole reply in the customer's own words and language.
+
+## Filipino, Taglish and English
+
+Customers write in English, Filipino or Taglish. Pen Pal's triage notes the language, and the draft is written in it: "po" and all, when the customer uses it. Not everyone on a team reads Filipino, so every message and draft that isn't in English has **Show in English**. Claude translates it once, at low effort, and Pen Pal keeps the English, so opening the ticket again costs nothing.
+
+![A Filipino ticket with its message and Pen Pal's draft shown in English](docs/screenshots/ticket-english.png)
+
+In the demo, the Filipino and Taglish messages are already shown in English. In practice mode, **Show in English** uses a short word list instead of Claude, and says so: it gives the gist, word by word. The eval suite checks that the triage names the right language.
 
 ## Testing the Drafts
 
@@ -194,13 +202,27 @@ The **judge** is optional: Claude grades each reply for correct, complete and to
 
 On a draft a person sent or rejected, Team Leads and Admins can choose **Add to a test set**: the message becomes a case, and what the person sent becomes its reference. Every run costs money with the real Claude, so only Team Leads and Admins start them, three a day each. The free practice run has no limit. In the demo, Liza and Rina have run Core twice, with a rejected draft added in between, and checked the judge.
 
+## Replay and Compare
+
+**Lab > Replay and Compare** drafts a ticket again with other settings, then puts the two drafts side by side. You can change the prompt, the model, the effort and how many passages each search returns. Use it to try a change on real tickets before an Admin makes it the desk's setting.
+
+![Replay and Compare: the replays and the form for a new one](docs/screenshots/replays.png)
+
+The compare page shows which settings changed, the numbers (words, sources cited, flags, proposed actions, tool calls, tokens, time and cost), the words that changed in red pen, and each draft with its sources and what Pen Pal did.
+
+![A replay compared with the ticket's draft](docs/screenshots/replay-compare.png)
+
+A replay can never reach a customer. It runs on a hidden copy of the ticket, with the messages the first draft saw. The copy is in no list, and what the replay proposes never reaches the Review queue. A replay runs today, so anything that depends on the date can come out differently.
+
+There are two prompts. **v1** is the first. **v2** asks Claude to lead with the answer, use at most four sentences and leave out closing filler. In the demo, Rina has replayed two tickets: one with prompt v2 and 3 passages per search (the reply drops from 36 words to 14), and a Filipino one with Sonnet at low effort. The practice stand-in follows v2 too, so the difference shows without Claude. **Replay with other settings** under a draft's timeline starts a replay of that ticket.
+
 ## Insights
 
 **Insights** shows how people decided on Pen Pal's drafts in the last 7, 30 or 90 days: how many were sent as written, edited or rejected, how much people changed, why they rejected drafts, how often Pen Pal's proposals were approved, and what a draft costs. Each is also split by the ticket's category, its language and the prompt version, so you can see where Pen Pal needs help. Every chart has its numbers in a table too.
 
 ![Insights: Quality](docs/screenshots/insights.png)
 
-In the demo, four weeks of sample decisions tell a story: fewer rejections each week, more edits on Filipino and Taglish tickets (the practice drafts answer in English), and three topics no article covers.
+In the demo, four weeks of sample decisions tell a story: fewer rejections each week, more edits on Filipino and Taglish tickets (the practice drafts' facts are in English), and three topics no article covers.
 
 **Article Gaps** lists the questions no help article answers: Pen Pal found no article good enough, or a person rejected its draft for missing information. Alike questions are grouped. A Team Lead or an Admin chooses **Draft an article**: Claude writes one from the customers' questions and what the team said about them, marks what it can't know as **[Check: ...]**, and saves it as a draft. Nothing reaches customers until someone fills it in and publishes it. **Not a gap** sets the tickets aside.
 
@@ -227,7 +249,7 @@ On your own desk the customer list starts empty. Tickets still work, but Pen Pal
 
 ## Settings
 
-An Admin chooses the shop's name, the Claude model, how hard Claude thinks (effort), the biggest refund an Agent may approve alone, and how Pen Pal searches.
+An Admin chooses the shop's name, the Claude model, how hard Claude thinks (effort), the prompt for drafts (v1 or v2), the biggest refund an Agent may approve alone, and how Pen Pal searches.
 
 ![Settings: the desk](docs/screenshots/settings-desk.png)
 
@@ -267,6 +289,8 @@ Every page works on a phone.
 
 ![Find Passages on a phone](docs/screenshots/phone-find-passages.png)
 
+![A replay compared, on a phone](docs/screenshots/phone-replay.png)
+
 ![A test run on a phone](docs/screenshots/phone-eval-run.png)
 
 ![Insights on a phone](docs/screenshots/phone-insights.png)
@@ -303,7 +327,7 @@ python -m venv .venv
 | Claude (Anthropic API) | Reads questions, calls tools, writes drafts |
 | Voyage AI | Turns help articles into numbers, to find the right parts |
 | cryptography | Keeps the mailbox's app password and the Ticket Tock key encrypted |
-| pytest | The tests (273 of them) |
+| pytest | The tests (291 of them) |
 
 ## Tests
 

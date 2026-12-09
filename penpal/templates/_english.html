@@ -1,0 +1,17 @@
+{# "Show in English" under a message or a draft, or its saved English (languages.py). Import it with context. #}
+{% from "_macros.html" import csrf, sample_tag %}
+{% from "_icons.html" import icon %}
+{% macro in_english(kind, ref_id, language) %}
+  {% set shown = english.get((kind, ref_id)) %}
+  {% if shown %}
+    <details class="english" open>
+      <summary><span>{{ icon('globe', 15) }} In English</span>{% if shown.is_sample %}{{ sample_tag() }}{% endif %}{% if shown.practice %}<span class="pill" title="Made from a short word list, not by Claude.">Practice, word by word</span>{% endif %}</summary>
+      <div class="english-body">{{ shown.english }}</div>
+    </details>
+  {% elif needs_english(language) %}
+    <form method="post" action="{{ url_for('tickets.english', number=ticket.number) }}" class="english-form">
+      {{ csrf() }}<input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="id" value="{{ ref_id }}">
+      <button class="button button-quiet button-small" type="submit">{{ icon('globe', 15) }} Show in English</button>
+    </form>
+  {% endif %}
+{% endmacro %}

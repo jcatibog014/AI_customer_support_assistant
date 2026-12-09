@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_head, csrf, sample_tag %}
 {% from "_icons.html" import icon %}
+{% from "_english.html" import in_english with context %}
 {% block title %}#{{ ticket.number }} {{ ticket.subject }} - {{ APP_NAME }}{% endblock %}
 {% block head %}{% if draft_running %}<meta http-equiv="refresh" content="2">{% endif %}{% endblock %}
 {% block content %}
@@ -24,11 +25,14 @@
     <div class="ticket-main-column">
       <ol class="thread">
         {% for message in ticket.messages %}
-          <li class="letter letter-{{ {'customer': 'them', 'reply': 'us', 'note': 'note'}[message.kind] }}">
+          {% set language = message_language(message) %}
+          <li class="letter letter-{{ {'customer': 'them', 'reply': 'us', 'note': 'note'}[message.kind] }}" id="message-{{ message.id }}">
             <p class="letter-head"><strong>{{ message.author_name }}</strong>
               {% if message.kind == 'note' %}<span class="pill pill-warn">Note for the team</span>{% elif message.kind == 'reply' %}{% set via = message.sent_via %}{% if via == 'email' %}<span class="pill pill-ok" title="{{ message.sent_note }}">{{ icon('check', 14) }} Emailed</span>{% elif via == 'tickettock' %}<span class="pill pill-ok" title="{{ message.sent_note }}">{{ icon('check', 14) }} {{ 'In Ticket Tock' if message.sent_note.startswith('Written') else 'Posted to Ticket Tock' }}</span>{% elif via == 'logged' %}<span class="pill pill-warn" title="{{ message.sent_note }}">Only logged</span>{% elif via == 'failed' %}<span class="pill pill-danger">Not delivered</span>{% else %}<span class="pill pill-ok">Sent</span>{% endif %}{% if drafted and drafted.get(message.id) %}<span class="pill" title="Pen Pal drafted it; a person checked it before it went out.">{{ 'Pen Pal draft, edited' if drafted[message.id].decision == 'edited' else 'Pen Pal draft' }}</span>{% endif %}{% endif %}
+              {% if needs_english(language) %}<span class="pill pill-language">{{ language_names[language] }}</span>{% endif %}
               <span class="muted small">{{ message.created_at|when }}</span></p>
             <div class="letter-body">{{ message.body }}</div>
+            {{ in_english('message', message.id, language) }}
             {% if message.sent_via in ('logged', 'failed') %}<p class="letter-note small">{{ icon('alert', 14) }} {{ message.sent_note }}</p>{% endif %}
           </li>
         {% endfor %}

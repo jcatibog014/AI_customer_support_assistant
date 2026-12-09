@@ -17,7 +17,7 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 from sqlalchemy import func, select
 from werkzeug.security import check_password_hash
 
-from .. import audit, auth, budget, db, desks, embeddings, indexing, invites, llm, pricing, settings_store
+from .. import assistant, audit, auth, budget, db, desks, embeddings, indexing, invites, llm, pricing, settings_store
 from .. import permissions as can
 from ..dates import is_zone, utcnow, zone_names
 from ..models import A_ROLE, ROLE_NAMES, ROLES, Invite, UsageEntry, User
@@ -57,6 +57,7 @@ def show(name, errors=None, form=None, status=200):
                       model=llm.current_model(s, g.desk), efforts=settings_store.EFFORT_NAMES,
                       draft_effort=settings_store.get(s, g.desk, "draft_effort"),
                       helper_effort=settings_store.get(s, g.desk, "helper_effort"),
+                      prompt_versions=assistant.PROMPT_VERSIONS, prompt_version=assistant.prompt_version_of(s, g.desk),
                       refund_limit=settings_store.get_int(s, g.desk, "agent_refund_limit"),
                       embed_choices=embeddings.choices(app, g.desk), index=indexing.status(s, app, g.desk))
     elif name == "team":
@@ -164,6 +165,8 @@ def act():
         for key in ("draft_effort", "helper_effort"):
             if form.get(key, "") not in settings_store.EFFORTS:
                 errors[key] = "Choose an effort level from the list."
+        if form.get("prompt_version", "") not in assistant.PROMPT_VERSIONS:
+            errors["prompt_version"] = "Choose a prompt version from the list."
         try:
             limit = int(form.get("agent_refund_limit", "").replace(",", "").strip())
             if not 0 <= limit <= REFUND_LIMIT_MAX:
@@ -176,7 +179,8 @@ def act():
             audit.log(s, g.desk.id, user, audit.SETTING_CHANGED, now, field="desk_name", old=g.desk.name, new=desk_name)
             g.desk.name = desk_name
         for key, value in (("model", model), ("draft_effort", form["draft_effort"]),
-                           ("helper_effort", form["helper_effort"]), ("agent_refund_limit", limit)):
+                           ("helper_effort", form["helper_effort"]), ("prompt_version", form["prompt_version"]),
+                           ("agent_refund_limit", limit)):
             old = settings_store.get(s, g.desk, key)
             if str(old) != str(value):
                 settings_store.put(s, g.desk, key, value)

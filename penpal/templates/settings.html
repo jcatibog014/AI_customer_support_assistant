@@ -121,6 +121,13 @@
                 {% if errors.get('helper_effort') %}<p class="field-error">{{ errors.get('helper_effort') }}</p>{% endif %}
               </label>
             </div>
+            <label class="field{% if errors.get('prompt_version') %} has-error{% endif %}">
+              <span class="field-label">Prompt for drafts <span class="hint">Try a new one in Replay and Compare or an eval run first</span></span>
+              <select name="prompt_version"{% if not admin %} disabled{% endif %}>
+                {% for key, label in prompt_versions.items() %}<option value="{{ key }}"{% if key == form.get('prompt_version', prompt_version) %} selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+              {% if errors.get('prompt_version') %}<p class="field-error">{{ errors.get('prompt_version') }}</p>{% endif %}
+            </label>
             <h3 class="section-gap">Approvals</h3>
             {{ field('agent_refund_limit', 'Biggest refund an Agent may approve', form.get('agent_refund_limit', refund_limit), errors.get('agent_refund_limit'), type='number', hint='In pesos. Bigger ones need a Team Lead or an Admin.', attrs='min="0" step="1" required' ~ ('' if admin else ' disabled')) }}
             {% if admin %}<div class="form-actions"><button class="button" type="submit" data-watch-changes>Save changes</button></div>{% endif %}

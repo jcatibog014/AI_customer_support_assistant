@@ -8,7 +8,7 @@ send, edit, reject and decide proposals post to views/review.py.
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 from sqlalchemy import select
 
-from .. import assistant, auth, budget, db, evals, flags, review, tickets
+from .. import assistant, auth, budget, db, evals, flags, languages, review, tickets
 from .. import permissions as can
 from ..dates import utcnow
 from ..models import Review
@@ -21,7 +21,7 @@ ACTION_NAMES = {"refund": "Refund", "cancel_order": "Cancel the order", "replace
 CATEGORY_NAMES = {"order_status": "Order status", "shipping": "Shipping", "returns_refunds": "Returns and refunds",
                   "payments": "Payments", "order_changes": "Order changes", "product_care": "Product care",
                   "warranty": "Warranty", "account": "Account", "other": "Other"}
-LANGUAGE_NAMES = {"en": "English", "fil": "Filipino", "taglish": "Taglish", "other": "Other language"}
+LANGUAGE_NAMES = languages.NAMES
 
 
 def panel_values(s, ticket):

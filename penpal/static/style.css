@@ -874,3 +874,31 @@ mark { background: var(--highlight); color: var(--ink); padding: 0 .1em; border-
 .gap-drafted { margin-top: 1.5rem; }
 .gap-drafted h2 { font-size: 1.15rem; }
 .gap-note { margin-top: .75rem; }
+
+
+/* ---------- Languages (stage 10) ---------- */
+.pill-language { font-size: .78rem; }
+.english { margin: .6rem 0 0; padding: .55rem .75rem; border-left: 3px solid var(--rule); background: var(--surface-2); border-radius: 0 6px 6px 0; }
+.english summary { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; cursor: pointer; color: var(--muted); font-size: .88rem; font-weight: 600; }
+.english summary span:first-child { display: inline-flex; align-items: center; gap: .3rem; }
+.english[open] summary { margin-bottom: .35rem; }
+.english-body { white-space: pre-line; overflow-wrap: anywhere; }
+.english-form { margin: .5rem 0 0; }
+
+
+/* ---------- Replay and Compare (stage 10) ---------- */
+.replay-new > p { margin: 0 0 1rem; max-width: 62rem; }
+.replay-new h2, .replay-section > h2, .replay-diff h2 { margin: 0 0 .75rem; font-size: 1.2rem; }
+.replay-section { margin-top: 1.75rem; }
+.replay-note { margin: 0 0 .75rem; font-style: italic; }
+.replay-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: 1rem; margin: 1.25rem 0; }
+.replay-tables .card { margin: 0; }
+.replay-compare caption { text-align: left; padding: .75rem 1rem .25rem; font-weight: 700; }
+.replay-compare tbody th { text-transform: none; letter-spacing: 0; font-size: inherit; color: var(--ink); font-weight: 600; }
+.replay-compare tbody th .pill { margin-left: .3rem; }
+.replay-compare tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.replay-compare tr.is-changed td:last-child { color: var(--pen-ink); font-weight: 600; }
+.pill-pen { background: var(--pen-soft); color: var(--pen-ink); border-color: transparent; font-size: .75rem; }
+.replay-diff { margin-bottom: 1.25rem; }
+.replay-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr)); gap: 1rem; align-items: start; }
+.replay-grid .draft-card { margin: 0; }

@@ -34,10 +34,11 @@ from sqlalchemy import select
 
 from . import retrieval, settings_store, shop
 from .dates import to_zone
-from .models import ProposedAction, Ticket
+from .models import ProposedAction, Replay, Ticket
 
 SHOP_ZONE = "Asia/Manila"
-SEARCH_K = 5
+SEARCH_K = 5          # passages per search; a replay may try another (TOP_KS)
+TOP_KS = (3, 5, 8)
 REASON = Literal["changed_mind", "damaged_or_wrong", "late_or_lost"]
 
 
@@ -135,7 +136,8 @@ class SearchHelpArticles(Shape):
 
 def search_help_articles(ctx, args):
     try:
-        result = retrieval.search(ctx.s, ctx.app, ctx.desk, ctx.user, args.query, "hybrid", SEARCH_K, ctx.moment)
+        result = retrieval.search(ctx.s, ctx.app, ctx.desk, ctx.user, args.query, "hybrid",
+                                  getattr(ctx.draft, "top_k", None) or SEARCH_K, ctx.moment)
     except retrieval.SearchProblem as problem:
         raise ToolError(f"The search failed: {problem}") from problem
     if not result.hits:
@@ -211,8 +213,12 @@ class PastTickets(Shape):
 def past_tickets(ctx, args):
     if ctx.customer is None:
         return Output("[]", "none (not a customer)")
+    skip = {ctx.ticket.id}
+    if ctx.ticket.number < 0:  # a replay's copy: its original ticket isn't a past ticket either
+        skip |= set(ctx.s.scalars(select(Replay.ticket_id).where(Replay.copy_id == ctx.ticket.id)))
     rows = ctx.s.scalars(select(Ticket).where(Ticket.desk_id == ctx.desk.id, Ticket.customer_id == ctx.customer.id,
-                                              Ticket.id != ctx.ticket.id).order_by(Ticket.created_at.desc())).all()
+                                              Ticket.number > 0,  # below 0: an eval's or a replay's hidden copy
+                                              Ticket.id.not_in(skip)).order_by(Ticket.created_at.desc())).all()
     out = []
     for ticket in rows[:10]:
         replies = [m for m in ticket.messages if m.kind == "reply"]

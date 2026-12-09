@@ -36,7 +36,8 @@ def index():
 def show(customer_id):
     s = db.session()
     customer = desks.get_in_desk(s, Customer, customer_id, g.desk)
-    their_tickets = s.scalars(select(Ticket).where(Ticket.desk_id == g.desk.id, Ticket.customer_id == customer.id)
+    their_tickets = s.scalars(select(Ticket).where(Ticket.desk_id == g.desk.id, Ticket.customer_id == customer.id,
+                                                Ticket.number > 0)
                               .order_by(Ticket.updated_at.desc())).all()
     moment = utcnow()
     checks = {order.id: shop.eligibility(order, "changed_mind", moment) for order in customer.orders}

@@ -66,7 +66,7 @@ def test_the_desk_page_shows_the_model_and_only_admins_change_it(app, admin, age
     page = words(agent_client.get("/settings/desk"))
     assert "Claude model" in page or "Model" in page
     form = {"action": "desk", "desk_name": "Habi Home", "model": "claude-opus-5-5", "draft_effort": "high", "helper_effort": "low",
-            "agent_refund_limit": "2,500"}
+            "prompt_version": "v2", "agent_refund_limit": "2,500"}
     assert post(agent_client, "/settings/desk", form).status_code == 403
     admin_client, _ = admin
     assert post(admin_client, "/settings/desk", form).status_code == 302
@@ -74,6 +74,7 @@ def test_the_desk_page_shows_the_model_and_only_admins_change_it(app, admin, age
         s = db.session()
         desk = main_desk(s)
         assert settings_store.get(s, desk, "draft_effort") == "high"
+        assert settings_store.get(s, desk, "prompt_version") == "v2"
         assert settings_store.get_int(s, desk, "agent_refund_limit") == 2500
         assert desk.name == "Habi Home"
     history = words(admin_client.get("/settings/history"))
@@ -83,10 +84,12 @@ def test_the_desk_page_shows_the_model_and_only_admins_change_it(app, admin, age
 def test_the_desk_form_checks_each_choice(admin):
     client, _ = admin
     response = post(client, "/settings/desk", {"action": "desk", "model": "gpt", "draft_effort": "max",
-                                               "helper_effort": "low", "agent_refund_limit": "-5"})
+                                               "helper_effort": "low", "prompt_version": "v9",
+                                               "agent_refund_limit": "-5"})
     assert response.status_code == 400
     page = text(response)
     assert "Choose a model from the list." in page and "Choose an effort level" in page and "whole number" in page
+    assert "Choose a prompt version from the list." in page
 
 
 def test_admins_make_invite_links_and_change_roles(app, admin):

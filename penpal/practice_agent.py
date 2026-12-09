@@ -11,8 +11,14 @@ for free. It reads only what Claude would read: the messages so far.
 3. Last step: write the reply from the tools' results, citing the help passages
    that share the most words with the question.
 
-It doesn't understand anything, and it always writes in English. That is the
-point: real Claude does better, and the eval suite shows by how much.
+It doesn't understand anything. It greets, says "we'll check" and signs off in
+the customer's language (English, Filipino or Taglish), but the facts in the
+middle are the English articles' own sentences. That is the point: real Claude
+does better, and the eval suite shows by how much.
+
+The system prompt's version changes it a little, so Replay and Compare has a
+difference to show: prompt v2 asks to lead with the answer and keep it short,
+so the practice agent cites one sentence, not two, and drops the closing line.
 """
 import html
 import json
@@ -75,6 +81,7 @@ def read_ticket(messages, system=""):
         "last": said[-1] if said else "",
         "all": " ".join(said),
         "shop": shop.group(1) if shop else "The Shop",
+        "short": "lead with the answer" in (system or "").lower(),   # prompt v2
     }
 
 
@@ -214,8 +221,25 @@ def _weak(content):
     return any(block.get("type") == "text" and block["text"].startswith("Weak match") for block in content or [])
 
 
+# What the practice agent can say in each language: (greeting, "we'll check", closing line).
+WORDS = {
+    "en": ("Hi {first},", "I've asked the team to check this, and we'll get back to you within 1 business day.",
+           "If you have more questions, just reply to this message."),
+    "fil": ("Magandang araw po, {first}!",
+            "Ipinasuri ko na po ito sa aming team, at babalikan namin kayo sa loob ng 1 business day.",
+            "Kung may iba pa po kayong tanong, mag-reply lang po kayo rito."),
+    "taglish": ("Hi {first} po,", "Ipinacheck ko na po ito sa team, and babalikan namin kayo within 1 business day.",
+                "If may iba pa po kayong tanong, just reply here po."),
+}
+
+
+def words_for(ticket):
+    return WORDS.get(language_of(ticket["all"]), WORDS["en"])
+
+
 def reply(ticket, topic, done):
     first = ticket["name"].split()[0] if ticket["name"] else "there"
+    greeting, will_check, closing = words_for(ticket)
     lines = []
     order = next((as_data(content) for name, _, content, error in done if name == "get_order" and not error), None)
     privacy = any(name in ("get_order", "track_shipment") and error for name, _, content, error in done)
@@ -254,18 +278,17 @@ def reply(ticket, topic, done):
     if "propose_escalation" in proposed:
         lines.append("I've passed your message to our team lead, who will contact you personally.")
 
-    blocks = [{"type": "text", "text": f"Hi {first},\n\n" + (" ".join(lines) + " " if lines else "")}]
+    blocks = [{"type": "text", "text": greeting.format(first=first) + "\n\n" + (" ".join(lines) + " " if lines else "")}]
     results = [(content, error) for name, _, content, error in done if name == "search_help_articles"]
     wanted = wanted_words(ticket, done)
     weak = (not results or topic == "other" or any(error or _weak(content) for content, error in results)
             or not scored_sentences([r for r in results if not r[1]], wanted))
     if weak:
-        blocks.append({"type": "text", "text": "I've asked the team to check this, and we'll get back to you within "
-                                               "1 business day."})
+        blocks.append({"type": "text", "text": will_check})
     else:
-        blocks.extend(cited_sentences(results, wanted))
-    blocks.append({"type": "text", "text": f"\n\nIf you have more questions, just reply to this message.\n\n"
-                                           f"{ticket['shop']} Support"})
+        blocks.extend(cited_sentences(results, wanted, most=1 if ticket["short"] else 2, fallback=will_check))
+    ending = f"\n\n{ticket['shop']} Support" if ticket["short"] else f"\n\n{closing}\n\n{ticket['shop']} Support"
+    blocks.append({"type": "text", "text": ending})
     return blocks
 
 
@@ -291,7 +314,7 @@ def scored_sentences(results, wanted):
     return scored
 
 
-def cited_sentences(results, wanted, most=2):
+def cited_sentences(results, wanted, most=2, fallback=WORDS["en"][1]):
     """The sentences of the search results sharing the most words with the question, each citing itself."""
     scored = scored_sentences(results, wanted)
     chosen = sorted(sorted(scored, key=lambda row: row[:3])[:most], key=lambda row: (row[1], row[2]))
@@ -302,5 +325,4 @@ def cited_sentences(results, wanted, most=2):
                     "citations": [{"type": "search_result_location", "source": block["source"],
                                    "title": block["title"], "cited_text": text, "search_result_index": i,
                                    "start_block_index": j, "end_block_index": j + 1}]})
-    return out or [{"type": "text", "text": "I've asked the team to check this, and we'll get back to you within "
-                                            "1 business day."}]
+    return out or [{"type": "text", "text": fallback}]

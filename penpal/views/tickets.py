@@ -2,11 +2,12 @@
 
 Everyone on the team works tickets. A person can write a reply themselves, add a
 note for the team, and close or reopen a ticket. (Stage 5 adds "Draft a reply"
-and stage 6 the review of Pen Pal's drafts, on this same page.)
+and stage 6 the review of Pen Pal's drafts, on this same page.) Messages and drafts
+that aren't in English have "Show in English" (languages.py).
 """
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 
-from .. import audit, auth, db, mail, shop, ticket_tock, tickets
+from .. import audit, auth, budget, db, languages, llm, mail, shop, ticket_tock, tickets
 from ..dates import utcnow
 
 bp = Blueprint("tickets", __name__)
@@ -49,7 +50,36 @@ def show(number):
     if order is not None and order.customer_id != ticket.customer_id:
         order = None  # an order number that isn't this customer's: don't show it as theirs
     return render_template("ticket.html", ticket=ticket, order=order, side_templates=[name for name, _ in side_cards],
-                           customer_link=tickets.link(ticket), channels=tickets.CHANNELS, **values)
+                           customer_link=tickets.link(ticket), channels=tickets.CHANNELS,
+                           english=languages.saved(s, ticket), message_language=languages.of_message,
+                           draft_language=languages.of_draft, needs_english=languages.needs_english,
+                           **({"language_names": languages.NAMES} | values))
+
+
+@bp.post("/tickets/<int:number>/english")
+@auth.login_required
+def english(number):
+    """Show a message or Pen Pal's draft in English: translated once, then kept."""
+    s = db.session()
+    ticket = load(number)
+    kind = request.form.get("kind", "")
+    ref_id = request.form.get("id", "")
+    if kind not in ("message", "draft") or not ref_id.isdigit():
+        abort(400, "Choose a message or a draft.")
+    try:
+        found = languages.translate(s, current_app._get_current_object(), g.desk, g.user, ticket, kind, int(ref_id),
+                                    utcnow())
+    except budget.OverBudget as stop:
+        s.rollback()
+        flash(str(stop), "error")
+    except llm.LLMError as problem:
+        s.commit()  # what the call cost is kept
+        flash(problem.message, "error")
+    else:
+        if found is None:
+            abort(404)
+        s.commit()
+    return redirect(url_for("tickets.show", number=number, _anchor=f"message-{ref_id}" if kind == "message" else "draft"))
 
 
 def send(s, ticket, message):

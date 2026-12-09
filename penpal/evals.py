@@ -184,7 +184,7 @@ def new_run(s, app, desk, user, kind, moment, test_set=None, judge=False, practi
     else:
         total = len(reviewed(s, desk))
     found = EvalRun(desk_id=desk.id, set_id=test_set.id if test_set else None, kind=kind, status="queued",
-                    set_name=test_set.name if test_set else "", prompt_version=assistant.PROMPT_VERSION,
+                    set_name=test_set.name if test_set else "", prompt_version=assistant.prompt_version_of(s, desk),
                     model=llm.current_model(s, desk), effort=settings_store.get(s, desk, "draft_effort"),
                     practice=client.practice, judge=judge or kind == "judge", total=total, is_sample=sample,
                     created_by_id=user.id if user else None, created_at=moment, updated_at=moment)
@@ -676,7 +676,7 @@ def init_app(app):
             if not client.practice:
                 budget.check_cap(s, real, moment)
             found = EvalRun(desk_id=desk.id, set_id=core.id, kind="cases", set_name=core.name,
-                            prompt_version=assistant.PROMPT_VERSION, model=llm.current_model(s, desk),
+                            prompt_version=assistant.prompt_version_of(s, desk), model=llm.current_model(s, desk),
                             effort=settings_store.get(s, desk, "draft_effort"), practice=client.practice, judge=judge,
                             created_by_id=None, created_at=moment, updated_at=moment)
             s.add(found)

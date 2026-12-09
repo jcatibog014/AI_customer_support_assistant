@@ -8,7 +8,7 @@ never run at all: they wait for a person.
 
 One draft:
 
-1. The request starts with the versioned system prompt (prompts/v1/system.md)
+1. The request starts with the versioned system prompt (prompts/<version>/system.md)
    and the tools in a fixed order, so that part is the same for every ticket and
    is read back from the prompt cache. Then the ticket: each customer message
    inside <customer_message> tags (their text escaped, so it can't close the tag),
@@ -42,7 +42,9 @@ from .models import Desk, Draft, DraftCitation, Ticket, ToolCall
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v1"   # the default; an Admin may choose another in Settings, and a replay may try one
+PROMPT_VERSIONS = {"v1": "v1: the first prompt",
+                   "v2": "v2: answer first, at most four sentences, no closing filler"}
 PROMPTS = Path(__file__).parent / "prompts"
 MAX_STEPS = 8
 STALE_AFTER = timedelta(minutes=10)
@@ -105,9 +107,14 @@ def latest(s, ticket):
     return s.scalar(select(Draft).where(Draft.ticket_id == ticket.id).order_by(Draft.id.desc()).limit(1))
 
 
+def prompt_version_of(s, desk):
+    chosen = settings_store.get(s, desk, "prompt_version")
+    return chosen if chosen in PROMPT_VERSIONS else PROMPT_VERSION
+
+
 def new_draft(s, app, desk, ticket, user, moment, instruction="", sample=False, client=None):
     client = client or llm.client_for(app)
-    draft = Draft(desk_id=desk.id, ticket_id=ticket.id, status="queued", prompt_version=PROMPT_VERSION,
+    draft = Draft(desk_id=desk.id, ticket_id=ticket.id, status="queued", prompt_version=prompt_version_of(s, desk),
                   model=llm.current_model(s, desk), effort=settings_store.get(s, desk, "draft_effort"),
                   practice=client.practice, instruction=instruction[:1000], created_by_id=user.id if user else None,
                   is_sample=sample, created_at=moment, progress="Waiting to start")
@@ -224,7 +231,8 @@ def run(s, app, draft, client, save=None, trace=None, record=True):
     draft.flags = flags.check(draft.text, draft.triage, ticket, messages, failed, bool(citations), ctx.weak_search)
     draft.status, draft.progress, draft.finished_at = "ready", "", utcnow()
     if draft.cost_micros and record:
-        budget.record(s, desk.id, draft.created_by, "claude", "draft", draft.cost_micros, draft.finished_at)
+        budget.record(s, desk.id, draft.created_by, "claude", "replay" if ticket.number < 0 else "draft",
+                      draft.cost_micros, draft.finished_at)
     save()
     return draft
 

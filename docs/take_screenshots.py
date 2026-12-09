@@ -141,6 +141,19 @@ def main():
         shot(page, "ticket-undrafted")
         go(page, "/lab/tools")
         shot(page, "lab-tools", full=True)
+        # Languages: a Filipino ticket, with its message and Pen Pal's draft shown in English.
+        go(page, "/inbox")
+        open_ticket(page, "Paano labhan ang inabel?")
+        page.click("#draft button:has-text('Show in English')")
+        page.wait_for_load_state("networkidle")
+        close_toasts(page)
+        shot(page, "ticket-english", full=True)
+        # Replay and Compare: the replays, and one compared with the ticket's draft.
+        go(page, "/lab/replays")
+        shot(page, "replays")
+        page.click("a.row-title:has-text('Can I pay in installments?')")
+        page.wait_for_load_state("networkidle")
+        shot(page, "replay-compare", full=True)
         # The Review queue, a reply sent with a person's changes, and a rejected draft.
         go(page, "/review")
         shot(page, "review")
@@ -233,6 +246,12 @@ def main():
         phone.locator(".passage-list").scroll_into_view_if_needed()
         phone.evaluate("window.scrollBy(0, -84)")  # below the phone's top bar
         shot(phone, "phone-find-passages")
+        go(phone, "/lab/replays")
+        phone.click("a.row-title:has-text('Can I pay in installments?')")
+        phone.wait_for_load_state("networkidle")
+        phone.locator(".replay-tables").evaluate("tables => tables.scrollIntoView()")
+        phone.evaluate("window.scrollBy(0, -84)")  # below the phone's top bar
+        shot(phone, "phone-replay")
         wait_for_evals(phone)
         open_run(phone)
         shot(phone, "phone-eval-run")

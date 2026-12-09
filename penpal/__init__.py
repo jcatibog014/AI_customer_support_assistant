@@ -102,6 +102,7 @@ def create_app(test_config=None):
     from .views import connections, contact, customers, drafts, help, home, lab, settings
     from .views import insights as insights_view
     from .views import evals as evals_view
+    from .views import replays as replays_view
     from .views import review as review_view
     from .views import tickets as tickets_view
 
@@ -111,7 +112,8 @@ def create_app(test_config=None):
     formatting.init_app(app)
     # auth comes first: its before_request (load_user) must run before the others'.
     for blueprint in (auth.bp, home.bp, tickets_view.bp, drafts.bp, review_view.bp, customers.bp, articles_view.bp,
-                      help.bp, contact.bp, lab.bp, evals_view.bp, insights_view.bp, settings.bp, connections.bp):
+                      help.bp, contact.bp, lab.bp, evals_view.bp, replays_view.bp, insights_view.bp, settings.bp,
+                      connections.bp):
         app.register_blueprint(blueprint)
 
     from .dates import utcnow
@@ -124,6 +126,9 @@ def create_app(test_config=None):
     mail.init_app(app)
     ticket_tock.init_app(app)
     connections.init_app(app)
+    from . import languages, replays
+    languages.init_app(app)
+    replays.init_app(app)    # after assistant and review: a replay is compared with a draft made before
     insights_view.init_app(app)  # last: its demo history goes after every other sample
     app.jinja_env.filters["article_summary"] = articles.summary
     from . import shop
@@ -132,7 +137,8 @@ def create_app(test_config=None):
         APP_NAME=APP_NAME, TAGLINE=TAGLINE, now=utcnow, zip=zip, ROLE_NAMES=ROLE_NAMES, A_ROLE=A_ROLE,
         VIEW_AS_CHOICES=[(role, name.split()[0]) for role, name, _ in seed.PEOPLE],
         SETTING_NAMES={"desk_name": "Shop name", "embed_model": "Search embedder", "model": "Claude model", "draft_effort": "Effort for drafts",
-                       "helper_effort": "Effort for helpers", "agent_refund_limit": "Agent refund limit"},
+                       "helper_effort": "Effort for helpers", "prompt_version": "Prompt for drafts",
+                       "agent_refund_limit": "Agent refund limit"},
         has_page=lambda endpoint: endpoint in app.view_functions)
 
     @app.get("/healthz")

@@ -370,8 +370,10 @@ def test_the_demo_comes_with_drafts_to_review(tmp_path):
     post(client, "/demo")
     with app.app_context():
         s = db.session()
-        drafts = s.scalars(select(Draft)).all()
-        assert len(drafts) == 20 and all(d.is_sample and d.practice for d in drafts)
+        every = s.scalars(select(Draft)).all()
+        drafts = [d for d in every if d.ticket.number > 0]  # the rest are the sample replays' (replays.py)
+        assert len(drafts) == 20 and all(d.is_sample and d.practice for d in every)
+        assert len(every) - len(drafts) == 2
         assert sorted(d.status for d in drafts).count("ready") == 17  # Paolo decided three (review.fill_demo)
         drafted = {d.ticket.subject for d in drafts}
         assert "Follow up: HH-10458" not in drafted and "Returning the rattan chair" in drafted

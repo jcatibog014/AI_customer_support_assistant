@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, empty, sample_tag %}
+{% from "_icons.html" import icon %}
+{% block title %}Replay and Compare - {{ APP_NAME }}{% endblock %}
+{% block head %}{% if busy %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block content %}
+  {{ page_head('Replay and Compare', back=url_for('lab.index'), back_label='Lab') }}
+
+  {% if tickets and can.can_draft(g.user) %}
+    <section class="card replay-new">
+      <h2>New Replay</h2>
+      <p class="muted">Pen Pal drafts the ticket again with the settings you choose, and you see both drafts side by side.
+        A replay runs on a hidden copy of the ticket: it can never be sent, and what it proposes never reaches anyone.</p>
+      <form method="post" action="{{ url_for('replays.start') }}" class="stack">
+        {{ csrf() }}
+        <label class="field{% if errors.get('ticket') %} has-error{% endif %}">
+          <span class="field-label">Ticket <span class="hint">Only tickets that have a draft</span></span>
+          <select name="ticket">
+            {% for ticket in tickets %}<option value="{{ ticket.number }}"{% if chosen and ticket.number == chosen.number %} selected{% endif %}>#{{ ticket.number }} {{ ticket.subject }}</option>{% endfor %}
+          </select>
+          {% if errors.get('ticket') %}<p class="field-error">{{ errors.get('ticket') }}</p>{% endif %}
+        </label>
+        {% if base %}<p class="muted small">The choices below start from the settings of #{{ chosen.number }}'s draft. Change one or more.</p>{% endif %}
+        <div class="field-row">
+          {% for name, label in setting_names.items() %}
+            <label class="field{% if errors.get(name) %} has-error{% endif %}">
+              <span class="field-label">{{ label }}</span>
+              <select name="{{ name }}">
+                {% for value, words in choices[name].items() %}<option value="{{ value }}"{% if value == choice.get(name)|string %} selected{% endif %}>{{ words }}</option>{% endfor %}
+              </select>
+              {% if errors.get(name) %}<p class="field-error">{{ errors.get(name) }}</p>{% endif %}
+            </label>
+          {% endfor %}
+        </div>
+        <label class="field"><span class="field-label">What you want to find out (optional)</span>
+          <input type="text" name="note" maxlength="300" value="{{ note }}" placeholder="Is the shorter prompt still complete?"></label>
+        <div class="form-actions"><button class="button" type="submit">{{ icon('retry') }} Replay the ticket</button></div>
+      </form>
+    </section>
+  {% endif %}
+
+  <section class="replay-section">
+    <h2>Replays</h2>
+    {% if replays %}
+      <div class="card table-card">
+        <div class="table-wrap">
+          <table class="table replay-table">
+            <thead><tr><th>Ticket</th><th class="hide-small">What changed</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for replay in replays %}
+                {% set draft = replay.draft %}
+                <tr>
+                  <td><a class="row-title" href="{{ url_for('replays.show', replay_id=replay.id) }}">#{{ replay.ticket.number }} {{ replay.ticket.subject }}</a>{% if replay.is_sample %} {{ sample_tag() }}{% endif %}
+                    {% if replay.note %}<div class="small">{{ replay.note }}</div>{% endif %}
+                    <div class="muted small">{{ replay.created_at|ago }}{% if replay.created_by %} by {{ replay.created_by.name }}{% endif %}</div></td>
+                  <td class="muted small hide-small">{{ changed_words(replay) }}</td>
+                  <td>{% if draft is none %}<span class="pill">Gone</span>
+                    {% elif is_running(replay) %}<span class="pill pill-status-waiting">Running</span>
+                    {% elif draft.status == 'failed' or draft.status in ('queued', 'running') %}<span class="pill pill-danger">Failed</span>
+                    {% else %}<span class="pill pill-ok">{{ icon('check', 14) }} Ready</span>{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% else %}
+      {{ empty('No Replays Yet', 'Choose a ticket above and change a setting: Pen Pal drafts it again, and you see both drafts side by side.') }}
+    {% endif %}
+  </section>
+{% endblock %}

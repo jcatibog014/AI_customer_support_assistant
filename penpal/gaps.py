@@ -36,7 +36,8 @@ MOST = 8               # tickets sent to Claude for one article
 CATEGORY_FOR = {"order_status": "Orders and Shipping", "shipping": "Orders and Shipping",
                 "order_changes": "Orders and Shipping", "payments": "Payments", "returns_refunds": "Returns and Refunds",
                 "product_care": "Products and Care", "warranty": "Products and Care", "account": "Your Account"}
-GREETING = re.compile(r"^(hi|hello|hey|dear|good (morning|afternoon|evening|day))\b[^\n]{0,40}[,!]?$", re.IGNORECASE)
+GREETING = re.compile(r"^(hi|hello|hey|dear|good (morning|afternoon|evening|day)|magandang (araw|umaga|hapon|gabi))\b"
+                      r"[^\n]{0,40}[,!]?$", re.IGNORECASE)
 SMALL_WORDS = {"a", "an", "and", "as", "at", "but", "by", "for", "in", "of", "on", "or", "the", "to", "with"}
 
 

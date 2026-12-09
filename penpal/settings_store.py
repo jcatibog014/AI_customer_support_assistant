@@ -13,6 +13,8 @@ DEFAULTS = {
     # How hard Claude thinks. Drafts need care; judging and translating are simpler.
     "draft_effort": "medium",
     "helper_effort": "low",
+    # Which system prompt drafts use (prompts/<version>/system.md); assistant.PROMPT_VERSIONS lists them.
+    "prompt_version": "v1",
     # Refunds above this (in pesos) need a Team Lead or an Admin to approve them.
     "agent_refund_limit": "2000",
 }

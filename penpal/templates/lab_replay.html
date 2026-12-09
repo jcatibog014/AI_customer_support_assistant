@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, sample_tag %}
+{% from "_icons.html" import icon %}
+{% block title %}Replay: {{ replay.ticket.subject }} - {{ APP_NAME }}{% endblock %}
+{% block head %}{% if running %}<meta http-equiv="refresh" content="2">{% endif %}{% endblock %}
+{% macro draft_view(draft, side) %}
+  {% if draft is none %}
+    <p class="muted">This draft is gone.</p>
+  {% elif draft.status in ('queued', 'running') and running and side == 'b' %}
+    <p class="draft-progress"><span class="spinner" aria-hidden="true"></span> Pen Pal is drafting. {{ draft.progress }}</p>
+    <p class="muted small">This page updates by itself.</p>
+  {% elif draft.status not in ('ready', 'sent', 'rejected') %}
+    <p class="note note-danger">{{ icon('alert') }} <span>{{ draft.error or 'The draft stopped before the end.' }}</span></p>
+  {% else %}
+    {% if draft.flags %}
+      <ul class="flag-list" aria-label="What Pen Pal's checks noticed">
+        {% for flag in draft.flags %}<li class="flag flag-{{ flag.kind }}">{{ icon('flag', 15) }} <span><strong>{{ flag_names.get(flag.kind, flag.kind) }}.</strong> {{ flag.text }}</span></li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% set triage = draft.triage or {} %}
+    {% if triage %}
+      <ul class="triage" aria-label="Triage">
+        <li class="pill">{{ category_names.get(triage.category, triage.category) }}</li>
+        <li class="pill pill-priority-{{ triage.priority }}">{{ triage.priority|capitalize }} priority</li>
+        <li class="pill">{{ language_names.get(triage.language, triage.language) }}</li>
+        <li class="pill">{{ triage.confidence|percent }} sure</li>
+      </ul>
+    {% endif %}
+    <div class="draft-text">{% for block in draft.blocks %}{{ block.text }}{% for n in block.cites %}<a class="cite cite-mark" href="#{{ side }}-source-{{ n }}">{{ n }}</a>{% endfor %}{% endfor %}</div>
+    {% if draft.citations %}
+      <h3 class="draft-sub">Sources</h3>
+      <ol class="source-list">
+        {% for citation in draft.citations %}
+          <li id="{{ side }}-source-{{ citation.number }}"><span class="cite">[{{ citation.number }}] {{ citation.title }}</span>
+            <q class="cited">{{ citation.cited_text }}</q></li>
+        {% endfor %}
+      </ol>
+    {% endif %}
+    {% if draft.actions %}
+      <h3 class="draft-sub">Pen Pal Proposes</h3>
+      <ul class="action-list">
+        {% for action in draft.actions %}
+          <li class="action-row"><p class="action-what"><strong>{{ action_names[action.kind] }}</strong>
+            {% if action.order_number %}<span class="mono">{{ action.order_number }}</span>{% endif %}
+            {% if action.amount_centavos %}{{ action.amount_centavos|pesos }}{% endif %}</p></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    <details class="timeline">
+      <summary>What Pen Pal did: {{ plural(draft.tool_calls|length, 'tool call') }} in {{ plural(draft.steps, 'step') }}</summary>
+      <ol class="timeline-list">
+        {% for call in draft.tool_calls %}
+          <li class="timeline-row{% if call.is_error %} is-error{% endif %}">
+            <span class="timeline-step">{{ call.step }}</span>
+            <div class="timeline-main">
+              <p class="timeline-name"><span class="mono">{{ call.name }}</span> <span class="muted small">{{ call.ms }} ms</span>
+                {% if call.is_error %}<span class="pill pill-danger">Error</span>{% endif %}</p>
+              {% if call.input %}<p class="timeline-input mono">{% for key, value in call.input.items() %}{{ key }}: {{ value }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+              <p class="timeline-output">{{ call.output }}</p>
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    </details>
+  {% endif %}
+{% endmacro %}
+{% block content %}
+  {{ page_head('Replay: ' ~ replay.ticket.subject, back=url_for('replays.index'), back_label='Replay and Compare') }}
+  <p class="ticket-facts">
+    {% if replay.is_sample %}{{ sample_tag() }}{% endif %}
+    <span class="muted"><a href="{{ url_for('tickets.show', number=replay.ticket.number) }}">#{{ replay.ticket.number }}</a> &middot; from {{ replay.ticket.name }}
+      &middot; replayed {{ replay.created_at|ago }}{% if replay.created_by %} by {{ replay.created_by.name }}{% endif %}</span>
+  </p>
+  {% if replay.note %}<p class="replay-note">“{{ replay.note }}”</p>{% endif %}
+  <p class="note note-info">{{ icon('info') }} <span>A replay can't be sent: it ran on a hidden copy of the ticket, with the messages the first draft saw.
+    It runs today, so anything that depends on the date (a parcel that is late by now) may differ.</span></p>
+
+  <div class="replay-tables">
+    <div class="card table-card">
+      <div class="table-wrap">
+        <table class="table replay-compare">
+          <caption>Settings</caption>
+          <thead><tr><th scope="col">Setting</th><th scope="col">The ticket's draft</th><th scope="col">The replay</th></tr></thead>
+          <tbody>
+            {% for label, before, after, changed in compare.settings %}
+              <tr{% if changed %} class="is-changed"{% endif %}><th scope="row">{{ label }}{% if changed %} <span class="pill pill-pen">Changed</span>{% endif %}</th><td>{{ before }}</td><td>{{ after }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% if compare.measures %}
+      <div class="card table-card">
+        <div class="table-wrap">
+          <table class="table replay-compare">
+            <caption>Results</caption>
+            <thead><tr><th scope="col">Measure</th><th scope="col">The ticket's draft</th><th scope="col">The replay</th></tr></thead>
+            <tbody>
+              {% for label, before, after, changed in compare.measures %}
+                <tr{% if changed %} class="is-changed"{% endif %}><th scope="row">{{ label }}</th><td>{{ before }}</td><td>{{ after }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if compare.diff or compare.same_text %}
+    <section class="card paper replay-diff">
+      <h2>What Changed in the Words</h2>
+      {% if compare.same_text %}
+        <p class="muted">Both drafts have exactly the same words.</p>
+      {% else %}
+        <p class="muted small">Red pen: crossed out is only in the ticket's draft, underlined is only in the replay.</p>
+        <div class="draft-text pen-diff">{% for kind, words in compare.diff %}{% if kind == 'removed' %}<del>{{ words }}</del>{% elif kind == 'added' %}<ins>{{ words }}</ins>{% else %}{{ words }}{% endif %}{% endfor %}</div>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  <div class="replay-grid">
+    <section class="card paper draft-card">
+      <div class="draft-head"><h2 class="side-title">The Ticket's Draft</h2>
+        {% set base = replay.base_draft %}
+        {% if base and base.status == 'sent' %}<span class="pill pill-ok">{{ icon('check', 14) }} Sent</span>{% elif base and base.status == 'rejected' %}<span class="pill pill-danger">Rejected</span>{% endif %}
+        {% if base and base.practice %}<span class="pill">Practice</span>{% endif %}</div>
+      {{ draft_view(base, 'a') }}
+    </section>
+    <section class="card paper draft-card" aria-live="polite">
+      <div class="draft-head"><h2 class="side-title">The Replay</h2>
+        {% if replay.draft and replay.draft.practice %}<span class="pill">Practice</span>{% endif %}</div>
+      {{ draft_view(replay.draft, 'b') }}
+    </section>
+  </div>
+{% endblock %}

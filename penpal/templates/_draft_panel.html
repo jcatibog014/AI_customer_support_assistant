@@ -145,6 +145,17 @@
         · {{ draft.input_tokens|number }} tokens in{% if draft.cache_read %} ({{ draft.cache_read|number }} from the cache){% endif %}, {{ draft.output_tokens|number }} out
         · {% if draft.practice %}free{% else %}{{ draft.cost_micros|dollars }}{% endif %}{% if draft.fallback_used %} · a fallback model answered{% endif %}</p>
     </details>
+    {% if result and draft.status in ('sent', 'rejected') and can.can_run_evals(g.user) %}
+      <form method="post" action="{{ url_for('evals.add_draft', draft_id=draft.id) }}" class="add-case">{{ csrf() }}
+        <label class="field"><span class="field-label">Add to a test set</span>
+          <select name="set_id">
+            {% for test_set in test_sets %}<option value="{{ test_set.id }}"{% if test_set.name == reviews_set %} selected{% endif %}>{{ test_set.name }}</option>{% endfor %}
+            {% if not test_sets|selectattr('name', 'eq', reviews_set)|list %}<option value="new" selected>{{ reviews_set }} (new)</option>{% endif %}
+          </select></label>
+        <button class="button button-quiet" type="submit">{{ icon('plus') }} Add as a case</button>
+      </form>
+      <p class="muted small">The message becomes a case; {{ 'what was sent becomes its reference' if draft.status == 'sent' else 'the reason is kept with it' }}.</p>
+    {% endif %}
     {% if ready and can.can_review(g.user) %}
       {% set waiting = draft.actions|selectattr('status', 'eq', 'pending')|list %}
       {% set declined = draft.actions|selectattr('status', 'eq', 'declined')|list %}

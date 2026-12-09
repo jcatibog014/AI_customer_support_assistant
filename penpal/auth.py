@@ -350,6 +350,8 @@ def demo():
         return redirect(url_for("auth.login"))
     desk = seed.build(s, moment, expires_at=moment + DEMO_LIFETIME)
     s.commit()
+    for hook in seed.after_build:
+        hook(current_app._get_current_object(), desk.id)
     log_in(seed.view_as_user(s, desk, LEAD))
     # Shown once, as a toast; the small Demo tag by the logo stays.
     flash(f"You are {seed.VISITOR_NAME}, a Team Lead at {seed.SHOP_NAME}. Switch roles with View As. "

@@ -72,6 +72,22 @@ def open_ticket(page, subject):
     close_toasts(page)
 
 
+def wait_for_evals(page):
+    """The demo's sample eval runs go on in the background for a few seconds after Try the demo."""
+    for _ in range(60):
+        go(page, "/lab/evals")
+        if page.locator("text=Agrees on").count():
+            return
+        time.sleep(0.5)
+    raise SystemExit("The demo's eval runs didn't finish.")
+
+
+def open_run(page, newest=True):
+    go(page, "/lab/evals")
+    page.locator(".eval-table a.row-title[href*='/runs/']").nth(0 if newest else 1).click()
+    page.wait_for_load_state("networkidle")
+
+
 def view_as(page, role):
     with page.expect_navigation():
         page.select_option(".view-as select", role)  # app.js sends the form at once
@@ -135,6 +151,17 @@ def main():
         go(page, "/inbox")
         open_ticket(page, "Do you have a store in Cebu?")
         shot(page, "draft-rejected")
+        # Evaluation: the test sets, runs and the judge's agreement; one run's cases; two runs compared.
+        wait_for_evals(page)
+        shot(page, "evals")
+        open_run(page)
+        shot(page, "eval-run")
+        page.locator(".eval-result.is-fail details").first.evaluate("e => e.open = true")
+        page.locator(".eval-result.is-fail").first.scroll_into_view_if_needed()
+        page.evaluate("window.scrollBy(0, -24)")
+        shot(page, "eval-case")
+        go(page, "/lab/evals/compare")
+        shot(page, "eval-compare", full=True)
         go(page, "/customers")
         page.click("a.row-title:has-text('Ana Villanueva')")
         page.wait_for_load_state("networkidle")
@@ -187,6 +214,9 @@ def main():
         phone.locator(".passage-list").scroll_into_view_if_needed()
         phone.evaluate("window.scrollBy(0, -84)")  # below the phone's top bar
         shot(phone, "phone-find-passages")
+        wait_for_evals(phone)
+        open_run(phone)
+        shot(phone, "phone-eval-run")
         phone.close()
         browser.close()
 

@@ -75,7 +75,7 @@ def by_number(s, desk, number):
 
 def listing(s, desk, status="open", query="", channel=""):
     """Tickets for the Inbox: open ones oldest first (they have waited longest), others newest first."""
-    rows = select(Ticket).where(Ticket.desk_id == desk.id)
+    rows = select(Ticket).where(Ticket.desk_id == desk.id, Ticket.number > 0)  # below 0: an eval's, for a moment
     if status in STATUSES:
         rows = rows.where(Ticket.status == status)
     if channel in CHANNELS:
@@ -92,7 +92,7 @@ def listing(s, desk, status="open", query="", channel=""):
 
 
 def counts(s, desk):
-    found = dict(s.execute(select(Ticket.status, func.count()).where(Ticket.desk_id == desk.id)
+    found = dict(s.execute(select(Ticket.status, func.count()).where(Ticket.desk_id == desk.id, Ticket.number > 0)
                            .group_by(Ticket.status)).all())
     return {status: found.get(status, 0) for status in STATUSES} | {"all": sum(found.values())}
 

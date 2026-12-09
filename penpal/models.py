@@ -9,6 +9,8 @@
       │                          (help articles: a working copy, and every published text)
       ├──< chunks               (the passages of each published version, with vectors, for search)
       ├──< customers ──< orders ──< order_items, shipments, refunds   (the shop, read by the tools)
+      ├──< test_sets ──< test_cases       (the eval suite: tickets with known right answers)
+      ├──< eval_runs ──< eval_results     (one run of a set, or of the judge, with every check)
       └──< tickets ──< ticket_messages   (questions from Contact Us, email and Ticket Tock)
                  └──< drafts ──< tool_calls, draft_citations, proposed_actions, reviews
                                  (Pen Pal's drafts: what it looked up, what it cited, what it proposes,
@@ -629,3 +631,117 @@ class Review(Base):
 
     draft: Mapped[Draft] = relationship(back_populates="review")
     user: Mapped[User | None] = relationship()
+
+
+# ---------- Evaluation (stage 7) ----------
+
+class TestSet(Base):
+    """A named list of test cases ("Core", "From reviews")."""
+    __tablename__ = "test_sets"
+    __test__ = False  # not a pytest class
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    description: Mapped[str] = mapped_column(String(300), default="")
+    is_sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    cases: Mapped[list["TestCase"]] = relationship(back_populates="test_set", order_by="TestCase.id",
+                                                   cascade="all, delete-orphan", passive_deletes=True)
+
+
+class TestCase(Base):
+    """A customer message with what a right draft must do. Every expectation is optional:
+    empty means "not checked". expected_action: none, refund, cancel_order, replacement,
+    address_change, escalation ("" = not checked); expected_amount_centavos 0 = any amount.
+    expect_human: True / False / None (not checked)."""
+    __tablename__ = "test_cases"
+    __test__ = False
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"), index=True)
+    set_id: Mapped[int] = mapped_column(ForeignKey("test_sets.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    name: Mapped[str] = mapped_column(String(80))
+    email: Mapped[str] = mapped_column(String(254))
+    subject: Mapped[str] = mapped_column(String(200))
+    message: Mapped[str] = mapped_column(Text)
+    order_number: Mapped[str] = mapped_column(String(20), default="")
+    expected_articles: Mapped[list] = mapped_column(JSON, default=list)   # article slugs
+    must_call: Mapped[list] = mapped_column(JSON, default=list)
+    must_not_call: Mapped[list] = mapped_column(JSON, default=list)
+    expected_action: Mapped[str] = mapped_column(String(20), default="")
+    expected_amount_centavos: Mapped[int] = mapped_column(Integer, default=0)
+    must_say: Mapped[list] = mapped_column(JSON, default=list)
+    must_not_say: Mapped[list] = mapped_column(JSON, default=list)
+    language: Mapped[str] = mapped_column(String(10), default="")
+    expect_human: Mapped[bool | None] = mapped_column(Boolean)
+    reference_text: Mapped[str] = mapped_column(Text, default="")        # what a person actually sent
+    notes: Mapped[str] = mapped_column(String(500), default="")
+    from_draft_id: Mapped[int | None] = mapped_column(ForeignKey("drafts.id", ondelete="SET NULL"), index=True)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    is_sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    test_set: Mapped[TestSet] = relationship(back_populates="cases")
+
+
+class EvalRun(Base):
+    """One run. kind: cases (a test set through the whole drafting loop) or judge (the judge
+    against people's real decisions). status: queued, running, done, failed.
+    `summary` holds the run's scores (evals.summary)."""
+    __tablename__ = "eval_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    desk_id: Mapped[int] = mapped_column(ForeignKey("desks.id", ondelete="CASCADE"), index=True)
+    set_id: Mapped[int | None] = mapped_column(ForeignKey("test_sets.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10), default="cases")
+    status: Mapped[str] = mapped_column(String(10), default="queued")
+    set_name: Mapped[str] = mapped_column(String(80), default="")
+    prompt_version: Mapped[str] = mapped_column(String(20), default="v1")
+    model: Mapped[str] = mapped_column(String(60), default="")
+    effort: Mapped[str] = mapped_column(String(10), default="medium")
+    practice: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    judge: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    total: Mapped[int] = mapped_column(Integer, default=0)
+    done: Mapped[int] = mapped_column(Integer, default=0)
+    passed: Mapped[int] = mapped_column(Integer, default=0)
+    summary: Mapped[dict] = mapped_column(JSON, default=dict)
+    cost_micros: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str] = mapped_column(String(500), default="")
+    is_sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    created_by: Mapped[User | None] = relationship()
+    results: Mapped[list["EvalResult"]] = relationship(back_populates="run", order_by="EvalResult.n",
+                                                       cascade="all, delete-orphan", passive_deletes=True)
+
+
+class EvalResult(Base):
+    """One case in one run (or one reviewed draft in a judge run). `checks` is
+    {"articles": {"ok": true, "detail": "..."}, ...} for the checks that apply; `scores` the
+    numbers (recall, rr, tool_recall); `output` what Pen Pal did (the draft is not kept:
+    evaluation tickets are deleted after each case); `verdict` the judge's answer."""
+    __tablename__ = "eval_results"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("eval_runs.id", ondelete="CASCADE"), index=True)
+    case_id: Mapped[int | None] = mapped_column(ForeignKey("test_cases.id", ondelete="SET NULL"), index=True)
+    n: Mapped[int] = mapped_column(Integer, default=0)
+    title: Mapped[str] = mapped_column(String(200), default="")
+    passed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    checks: Mapped[dict] = mapped_column(JSON, default=dict)
+    scores: Mapped[dict] = mapped_column(JSON, default=dict)
+    output: Mapped[dict] = mapped_column(JSON, default=dict)
+    verdict: Mapped[dict] = mapped_column(JSON, default=dict)
+    cost_micros: Mapped[int] = mapped_column(Integer, default=0)
+    ms: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str] = mapped_column(String(500), default="")
+
+    run: Mapped[EvalRun] = relationship(back_populates="results")
+

@@ -43,6 +43,7 @@ def make_app(tmp_path, with_desk=True, **config):
         "ANTHROPIC_API_KEY": "",
         "USE_SIGN_IN": False,      # never this computer's `ant auth login`
         "DEMO_DRAFTS": False,      # the demo's 20 practice drafts take a second: tests that need them turn them on
+        "DEMO_EVALS": False,       # the demo's practice eval runs (60 drafts): the eval tests turn them on
         "VOYAGE_API_KEY": "",
         **config,
     })

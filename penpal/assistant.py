@@ -156,8 +156,10 @@ def run_in_background(app, draft_id):
 
 # ---------- The loop ----------
 
-def run(s, app, draft, client, save=None):
-    """Make the draft. `save` is called as it goes (the page shows its progress)."""
+def run(s, app, draft, client, save=None, trace=None, record=True):
+    """Make the draft. `save` is called as it goes (the page shows its progress). `trace`, a dict,
+    gets the conversation and the passages found (the eval suite scores them); `record` False
+    leaves the cost out of the ledger (an eval run records its whole cost once)."""
     save = save or s.flush
     ticket = s.get(Ticket, draft.ticket_id)
     desk = s.get(Desk, draft.desk_id)
@@ -168,6 +170,8 @@ def run(s, app, draft, client, save=None):
     system = system_prompt(s, desk, draft.prompt_version)
     definitions = tools.definitions()
     messages = [{"role": "user", "content": ticket_message(ticket, moment, draft.instruction)}]
+    if trace is not None:
+        trace.update(messages=messages, sources=ctx.sources)  # both fill up as the loop goes
     final, nudged, failed = None, False, []
     try:
         for number in range(1, MAX_STEPS + 1):
@@ -219,7 +223,7 @@ def run(s, app, draft, client, save=None):
     draft.triage = ctx.triage or {}
     draft.flags = flags.check(draft.text, draft.triage, ticket, messages, failed, bool(citations), ctx.weak_search)
     draft.status, draft.progress, draft.finished_at = "ready", "", utcnow()
-    if draft.cost_micros:
+    if draft.cost_micros and record:
         budget.record(s, desk.id, draft.created_by, "claude", "draft", draft.cost_micros, draft.finished_at)
     save()
     return draft

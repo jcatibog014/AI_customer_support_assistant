@@ -21,6 +21,7 @@ RULES = [
     (can.can_view_history,   False, True,  True),
     (can.can_draft,          True,  True,  True),
     (can.can_review,         True,  True,  True),
+    (can.can_run_evals,      False, True,  True),
     (lambda user: can.can_approve_action(user, False), True, True, True),
     (lambda user: can.can_approve_action(user, True), False, True, True),
 ]

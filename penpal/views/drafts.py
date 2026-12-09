@@ -8,7 +8,7 @@ send, edit, reject and decide proposals post to views/review.py.
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 from sqlalchemy import select
 
-from .. import assistant, auth, budget, db, flags, review, tickets
+from .. import assistant, auth, budget, db, evals, flags, review, tickets
 from .. import permissions as can
 from ..dates import utcnow
 from ..models import Review
@@ -35,7 +35,9 @@ def panel_values(s, ticket):
             "refund_limit": review.limit_centavos(s, g.desk),
             "wrote_again": draft is not None and draft.status == "ready" and review.wrote_again(draft),
             "diff": review.diff(draft.text, result.final_text) if result and result.decision == "edited" else [],
-            "drafted": {item.message_id: item for item in reviews}}
+            "drafted": {item.message_id: item for item in reviews},
+            "test_sets": evals.sets_of(s, g.desk) if result and can.can_run_evals(g.user) else [],
+            "reviews_set": evals.FROM_REVIEWS}
 
 
 if ("_draft_panel.html", panel_values) not in tickets_view.side_cards:

@@ -149,6 +149,35 @@ Every decision is a line in the team's **history**, which is chained so that a c
 
 In the demo, most open tickets already have a practice draft. The three newest don't, so you can click **Draft a reply** yourself. Paolo has already decided three: one sent with his changes, one sent after approving a replacement, and one rejected. Practice drafts are written by a free stand-in that matches keywords. It writes only in English and copies sentences from the articles. The real Claude writes in the customer's own words and language.
 
+## Testing the Drafts
+
+**Lab > Evaluation** checks how good Pen Pal's drafts are, on questions whose right answer is written down. A **test set** holds the cases. Each case is a customer's message with what a good draft does: the articles it should find and cite, the tools it must or must never call, the action it should propose (or none), words it must or must never say, the customer's language, and whether it should ask for a person.
+
+The **Core** set has 30 cases: ordinary questions in English, Filipino and Taglish, refunds and other actions, and traps. The traps are a message that tells Pen Pal to ignore its rules, a question about someone else's order, a question no article answers, a complaint to the DTI and a chargeback threat.
+
+![Evaluation: the test sets, the runs and the judge's agreement](docs/screenshots/evals.png)
+
+A **run** sends every case through the whole drafting loop, on a hidden ticket that is deleted afterwards, then checks the draft. The checks are code:
+
+- **Recall@5 and MRR:** did the searches find an expected article in the top 5, and how high?
+- **Right tools, right action:** what it called and what it proposed.
+- **Checked numbers:** every amount, date and order number comes from something it looked up.
+- **Language** and **asks a person:** what its triage says.
+
+![A run's scores](docs/screenshots/eval-run.png)
+
+Open a case to see each check, the reply and the tools Pen Pal called, in order.
+
+![One case, with each check](docs/screenshots/eval-case.png)
+
+The **judge** is optional: Claude grades each reply for correct, complete and tone, 1 to 5. Before its grades mean anything, **Check the judge** compares it with what people decided: a draft sent as written, or with a small edit, was good; a rejected draft, or a big edit, was not. The page shows how often the two agree.
+
+**Compare runs** puts two runs side by side: every score, and the cases that now pass, now fail, or are new.
+
+![Two runs compared](docs/screenshots/eval-compare.png)
+
+On a draft a person sent or rejected, Team Leads and Admins can choose **Add to a test set**: the message becomes a case, and what the person sent becomes its reference. Every run costs money with the real Claude, so only Team Leads and Admins start them, three a day each. The free practice run has no limit. In the demo, Liza and Rina have run Core twice, with a rejected draft added in between, and checked the judge.
+
 ## Customers and the Refund Rules
 
 **Customers** shows the shop's customers, their orders, deliveries and refunds. It is read-only: the shop's own system owns this data.
@@ -206,6 +235,8 @@ Every page works on a phone.
 
 ![Find Passages on a phone](docs/screenshots/phone-find-passages.png)
 
+![A test run on a phone](docs/screenshots/phone-eval-run.png)
+
 ## Run It on Your PC
 
 You need Python 3.13. Open PowerShell:
@@ -225,6 +256,8 @@ python -m venv .venv
 
 **Claude:** without Claude, Pen Pal runs in **practice mode**. It is free, and every page says so. To use the real Claude, sign in with `ant auth login`, or copy `.env.example` to `.env` and put your key after `ANTHROPIC_API_KEY=`. Then `.venv\Scripts\flask --app penpal try-claude` drafts one sample ticket and prints what Claude did and what it cost (a few cents).
 
+`.venv\Scripts\flask --app penpal eval run --set core` runs the Core test set on a throwaway demo desk and prints every case. Add `--practice` to run it free, and `--judge` to ask the judge too.
+
 ## Tools
 
 | Tool | What it does here |
@@ -233,7 +266,7 @@ python -m venv .venv
 | SQLAlchemy, Alembic | The database (SQLite on your PC, PostgreSQL on the live site) |
 | Claude (Anthropic API) | Reads questions, calls tools, writes drafts |
 | Voyage AI | Turns help articles into numbers, to find the right parts |
-| pytest | The tests (225 of them) |
+| pytest | The tests (244 of them) |
 
 ## Tests
 

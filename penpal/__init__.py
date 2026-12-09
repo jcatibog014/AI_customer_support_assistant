@@ -97,6 +97,7 @@ def create_app(test_config=None):
     from .models import A_ROLE, ROLE_NAMES
     from .views import articles as articles_view
     from .views import contact, customers, drafts, help, home, lab, settings
+    from .views import evals as evals_view
     from .views import review as review_view
     from .views import tickets as tickets_view
 
@@ -106,14 +107,15 @@ def create_app(test_config=None):
     formatting.init_app(app)
     # auth comes first: its before_request (load_user) must run before the others'.
     for blueprint in (auth.bp, home.bp, tickets_view.bp, drafts.bp, review_view.bp, customers.bp, articles_view.bp,
-                      help.bp, contact.bp, lab.bp, settings.bp):
+                      help.bp, contact.bp, lab.bp, evals_view.bp, settings.bp):
         app.register_blueprint(blueprint)
 
     from .dates import utcnow
     from . import articles, indexing, shop_samples  # noqa: F401 (shop_samples registers the demo filler)
     indexing.init_app(app)
-    from . import assistant
+    from . import assistant, evals
     assistant.init_app(app)  # after indexing: the demo's drafts need the search index
+    evals.init_app(app)      # after assistant: the demo's runs judge the drafts people decided
     app.jinja_env.filters["article_summary"] = articles.summary
     from . import shop
     app.jinja_env.filters["pesos"] = shop.pesos

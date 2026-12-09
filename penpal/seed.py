@@ -27,6 +27,9 @@ VIEW_AS = {role: (name, email) for role, name, email in PEOPLE}
 
 # Later stages append here: fill(s, desk, people, moment).
 fillers = []
+# And here: hook(app, desk_id), called after the new demo desk is committed, for slow sample work
+# (the eval suite's sample runs) that goes on in the background while the visitor looks around.
+after_build = []
 
 # Sample people never log in with a password, but the column can't be empty.
 # One hash for all of them, made once (hashing is slow on purpose).

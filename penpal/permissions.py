@@ -93,3 +93,12 @@ def can_approve_action(user, needs_lead):
     """Approve one of Pen Pal's proposals. Refunds and cancellations above the agent limit
     (review.needs_lead) need a Team Lead; the rest, anyone on the team."""
     return is_lead(user) if needs_lead else is_agent(user)
+
+
+# ---------- Evaluation ----------
+
+def can_run_evals(user):
+    """Run test sets and the judge check, and add reviewed drafts to a test set. A run with the
+    real Claude costs money, so Team Leads and Admins (everyone can look at the results)."""
+    return is_lead(user)
+

@@ -104,4 +104,7 @@ def test_the_fonts_are_on_this_site():
 def test_the_logo_is_a_plain_square_svg():
     site = (ROOT / "static" / "icons" / "logo.svg").read_text(encoding="utf-8")
     assert site == (ROOT.parent / "docs" / "logo" / "pen-pal-logo.svg").read_text(encoding="utf-8")
-    assert 'viewBox="0 0 64 64"' in site and "<script" not in site
+    _, _, width, height = re.search(r'viewBox="([-\d. ]+)"', site).group(1).split()
+    assert width == height  # browser tabs and phone icons are square
+    assert "<title>Pen Pal</title>" in site and "<script" not in site and "<metadata" not in site
+    assert "href=\"http" not in site  # nothing loaded from outside

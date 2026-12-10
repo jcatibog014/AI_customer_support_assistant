@@ -1,4 +1,4 @@
-r"""Draw the app's PNG icons from penpal/static/icons/logo.svg (a red pen nib writing on an envelope, with a green check).
+r"""Draw the app's PNG icons from penpal/static/icons/logo.svg (a red fountain pen with a gold nib, writing on a cream envelope).
 
 Playwright isn't in this project's .venv; borrow the one in expense_tracker:
 

@@ -1,0 +1,9 @@
+{# The Settings menu. `pages` is settings.pages_for(g.user) and `page` the open one. #}
+{% from "_icons.html" import icon %}
+<nav class="settings-menu" aria-label="Settings">
+  <ul>
+    {% for name, label, icon_name in pages %}
+      <li><a href="{{ url_for('settings.page', name=name) }}"{% if name == page %} aria-current="page"{% endif %}>{{ icon(icon_name) }} <span>{{ label }}</span></a></li>
+    {% endfor %}
+  </ul>
+</nav>

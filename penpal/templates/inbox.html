@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, empty, sample_tag, csrf %}
+{% from "_icons.html" import icon %}
+{% block title %}Inbox - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {% call page_head('Inbox') %}
+    <a class="button button-quiet" href="{{ url_for('contact.new') }}">{{ icon('external') }} Open Contact Us</a>
+    {% if connection %}<form method="post" action="{{ url_for('connections.sync') }}">{{ csrf() }}<input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+      <button class="button button-quiet" type="submit" title="Bring in new tickets and messages from Ticket Tock">{{ icon('retry') }} Sync Ticket Tock</button></form>{% endif %}
+    {% if mailbox %}<form method="post" action="{{ url_for('connections.check_mail') }}">{{ csrf() }}<input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+      <button class="button button-quiet" type="submit" title="Bring in new emails from {{ mailbox.address }}">{{ icon('inbox') }} Check mail</button></form>{% endif %}
+  {% endcall %}
+  <ul class="tabs" aria-label="Status">
+    {% for value, name in statuses.items() %}
+      <li><a href="{{ url_for('tickets.index', status=value, q=query or None, channel=channel or None) }}"{% if status == value %} aria-current="page"{% endif %}>{{ name }} <span class="tab-count">{{ counts[value] }}</span></a></li>
+    {% endfor %}
+    <li><a href="{{ url_for('tickets.index', status='all', q=query or None, channel=channel or None) }}"{% if status == 'all' %} aria-current="page"{% endif %}>All <span class="tab-count">{{ counts['all'] }}</span></a></li>
+  </ul>
+  <form class="filter-bar wide" method="get" action="{{ url_for('tickets.index') }}" role="search">
+    <input type="hidden" name="status" value="{{ status }}">
+    <input type="search" name="q" value="{{ query }}" placeholder="Name, email, subject, #number or order" aria-label="Find a ticket">
+    <select name="channel" aria-label="Channel">
+      <option value="">Every channel</option>
+      {% for value, name in channels.items() %}<option value="{{ value }}"{% if value == channel %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    <button class="button button-quiet" type="submit">{{ icon('search') }} Find</button>
+  </form>
+  {% if rows %}
+    <ul class="ticket-list card">
+      {% for ticket in rows %}
+        {% set last = ticket.messages|rejectattr('kind', 'eq', 'note')|list|last %}
+        <li class="ticket-row">
+          <span class="ticket-number">#{{ ticket.number }}</span>
+          <div class="ticket-main">
+            <a class="row-title" href="{{ url_for('tickets.show', number=ticket.number) }}">{{ ticket.subject }}</a>
+            {% if ticket.is_sample %}{{ sample_tag() }}{% endif %}
+            <p class="ticket-snippet">{{ last.body|truncate(140) }}</p>
+          </div>
+          <div class="ticket-meta">
+            <span class="ticket-who">{{ ticket.name }}</span>
+            <span class="ticket-tags">
+              <span class="pill pill-channel">{{ channels[ticket.channel] }}</span>
+              {% if status == 'all' %}<span class="pill pill-status-{{ ticket.status }}">{{ statuses[ticket.status] }}</span>{% endif %}
+              <span class="muted small">{{ ticket.updated_at|ago }}</span>
+            </span>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif query or channel %}
+    {{ empty('Nothing Found', 'No ticket matches. Try other words, another channel or another status.') }}
+  {% elif status == 'open' %}
+    {{ empty('Nothing Waiting', 'Every customer has an answer. New questions from Contact Us, email and Ticket Tock land here.') }}
+  {% else %}
+    {{ empty('No Tickets Here', 'Questions from Contact Us, email and Ticket Tock land in the Inbox.') }}
+  {% endif %}
+{% endblock %}

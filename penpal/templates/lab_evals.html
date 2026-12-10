@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, empty, sample_tag %}
+{% from "_icons.html" import icon %}
+{% block title %}Evaluation - {{ APP_NAME }}{% endblock %}
+{% block head %}{% if busy %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block content %}
+  {% set done_runs = runs|selectattr('status', 'equalto', 'done')|list %}
+  {% call page_head('Evaluation', back=url_for('lab.index'), back_label='Lab') %}
+    {% if done_runs|length >= 2 %}<a class="button button-quiet" href="{{ url_for('evals.compare') }}">{{ icon('compare') }} Compare runs</a>{% endif %}
+  {% endcall %}
+
+  <section class="eval-section">
+    <h2>Test Sets</h2>
+    {% if sets %}
+      <div class="card table-card">
+        <div class="table-wrap">
+          <table class="table eval-table">
+            <thead><tr><th>Name</th><th class="num">Cases</th><th class="hide-small">Last run</th><th class="num">Passed</th></tr></thead>
+            <tbody>
+              {% for test_set in sets %}
+                {% set last = last_run(test_set) %}
+                <tr>
+                  <td><a class="row-title" href="{{ url_for('evals.test_set', set_id=test_set.id) }}">{{ test_set.name }}</a>{% if test_set.is_sample %} {{ sample_tag() }}{% endif %}
+                    {% if test_set.description %}<div class="muted small hide-small">{{ test_set.description }}</div>{% endif %}</td>
+                  <td class="num">{{ test_set.cases|length }}</td>
+                  <td class="hide-small">{% if last %}<a href="{{ url_for('evals.run', run_id=last.id) }}">{{ last.created_at|ago }}</a>{% else %}<span class="muted">Not run yet</span>{% endif %}</td>
+                  <td class="num">{% if last and last.summary %}{{ percent(last.summary.get('pass')) }}{% else %}&ndash;{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% else %}
+      {{ empty('No Test Sets Yet', 'The Core set of 30 cases is added with the first owner. Cases from reviewed drafts go in a set of their own.') }}
+    {% endif %}
+  </section>
+
+  <section class="eval-section">
+    <h2>Runs</h2>
+    {% if runs %}
+      <div class="card table-card">
+        <div class="table-wrap">
+          <table class="table eval-table">
+            <thead><tr><th>Run</th><th class="hide-small">Settings</th><th>Status</th><th class="num">Passed</th><th class="num hide-small">Recall@5</th><th class="num hide-small">Cost</th></tr></thead>
+            <tbody>
+              {% for run in runs %}
+                <tr>
+                  <td><a class="row-title" href="{{ url_for('evals.run', run_id=run.id) }}">{{ run.set_name }} #{{ run.id }}</a>{% if run.is_sample %} {{ sample_tag() }}{% endif %}
+                    <div class="muted small">{{ run.created_at|ago }}{% if run.created_by %} by {{ run.created_by.name }}{% endif %}</div></td>
+                  <td class="muted small hide-small">{{ label(run) }}</td>
+                  <td>{% include "_eval_status.html" %}</td>
+                  <td class="num">{{ percent((run.summary or {}).get('pass')) }}</td>
+                  <td class="num hide-small">{{ percent((run.summary or {}).get('recall')) }}</td>
+                  <td class="num hide-small">{% if run.practice %}<span class="muted">Free</span>{% else %}{{ run.cost_micros|dollars }}{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% else %}
+      {{ empty('No Runs Yet', 'Open a test set and run it. Every case goes through the whole drafting loop, then the checks.') }}
+    {% endif %}
+  </section>
+
+  <section class="eval-section">
+    <h2>Judge Agreement</h2>
+    <div class="card paper eval-judge">
+      <p>The judge is Claude grading a reply for correct, complete and tone. Before its grades count for anything, check it against what people decided: a draft sent as written, or with a small edit, was good; a rejected draft, or a big edit, was not.</p>
+      {% if judge_run %}
+        {% set data = judge_run.summary or {} %}
+        <p class="eval-judge-line">
+          {% set run = judge_run %}{% include "_eval_status.html" %}
+          {% if data.get('agreement') is not none %}<strong>Agrees on {{ percent(data.get('agreement')) }}</strong> of {{ plural(judge_run.total, 'reviewed draft') }}.{% endif %}
+          <a href="{{ url_for('evals.run', run_id=judge_run.id) }}">See each draft</a>
+          <span class="muted">&middot; {{ judge_run.created_at|ago }}{% if judge_run.practice %} &middot; practice judge{% endif %}</span>
+        </p>
+      {% endif %}
+      {% if can.can_run_evals(g.user) %}
+        {% if reviewed %}
+          <form class="eval-run-form" method="post" action="{{ url_for('evals.run_judge') }}">{{ csrf() }}
+            {% if g.user.is_demo %}<input type="hidden" name="practice" value="1">
+            {% else %}<label class="check-line"><input type="checkbox" name="practice" value="1"> Practice judge (free)</label>{% endif %}
+            <button class="button" type="submit">{{ icon('gauge') }} Check the judge on {{ plural(reviewed, 'draft') }}</button>
+          </form>
+        {% else %}
+          <p class="muted">Nothing to check yet: send or reject a few drafts first.</p>
+        {% endif %}
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

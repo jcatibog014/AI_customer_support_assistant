@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, empty, sample_tag %}
+{% from "_icons.html" import icon %}
+{% block title %}Review - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {% call page_head('Review') %}
+    <a class="button button-quiet" href="{{ url_for('tickets.index') }}">{{ icon('inbox') }} Open the inbox</a>
+  {% endcall %}
+  {% if rows %}
+    <ul class="ticket-list card review-list">
+      {% for draft in rows %}
+        {% set ticket = draft.ticket %}
+        {% set triage = draft.triage or {} %}
+        {% set waiting = draft.actions|selectattr('status', 'eq', 'pending')|list %}
+        <li class="ticket-row review-row">
+          <span class="ticket-number">#{{ ticket.number }}</span>
+          <div class="ticket-main">
+            <a class="row-title" href="{{ url_for('tickets.show', number=ticket.number, _anchor='draft') }}">{{ ticket.subject }}</a>
+            {% if draft.is_sample %}{{ sample_tag() }}{% endif %}
+            <p class="ticket-snippet">{{ draft.text|truncate(150) }}</p>
+            {% if draft.flags or waiting or wrote_again(draft) %}
+              <ul class="review-marks">
+                {% for flag in draft.flags %}<li class="flag-chip flag-{{ flag.kind }}">{{ icon('flag', 14) }} {{ flag_names.get(flag.kind, flag.kind) }}</li>{% endfor %}
+                {% if wrote_again(draft) %}<li class="flag-chip">{{ icon('alert', 14) }} Wrote again</li>{% endif %}
+                {% for action in waiting %}<li class="action-chip">{{ action_names[action.kind] }}{% if action.amount_centavos %} {{ action.amount_centavos|pesos }}{% endif %}</li>{% endfor %}
+              </ul>
+            {% endif %}
+          </div>
+          <div class="ticket-meta">
+            <span class="ticket-who">{{ ticket.name }}</span>
+            <span class="ticket-tags">
+              {% if triage %}<span class="pill pill-priority-{{ triage.priority }}">{{ triage.priority|capitalize }}</span>
+                <span class="pill">{{ category_names.get(triage.category, triage.category) }}</span>{% endif %}
+              <span class="muted small">{{ ticket.updated_at|ago }}</span>
+            </span>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+    <p class="muted small list-foot">{{ plural(rows|length, 'draft') }} waiting. Flagged drafts come first, then the most urgent, then the longest waiting. Nothing is sent until a person approves it.</p>
+  {% else %}
+    {{ empty('Nothing to Review', 'When Pen Pal drafts a reply to an open ticket, it waits here for a person. Open a ticket in the Inbox and click Draft a reply.') }}
+  {% endif %}
+{% endblock %}

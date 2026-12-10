@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% from "_icons.html" import icon %}
+{% block title %}Your Recovery Code - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {{ page_head('Save Your Recovery Code') }}
+  <div class="card paper recovery">
+    <p>If you forget your password, this code is the only way back in. Write it down or keep it in a
+      password manager. It is shown only this once.</p>
+    <div class="code-row">
+      <label class="visually-hidden" for="recovery-code">Your recovery code</label>
+      <input class="recovery-code" id="recovery-code" type="text" value="{{ code }}" readonly>
+      <button class="button button-quiet" type="button" data-copy="recovery-code" hidden>{{ icon('copy') }} Copy</button>
+    </div>
+    <p class="muted small">You can make a new code any time in Settings. The old one then stops working.</p>
+    <div class="form-actions">
+      <a class="button" href="{{ url_for('home.index') }}">I saved it, continue</a>
+    </div>
+  </div>
+{% endblock %}

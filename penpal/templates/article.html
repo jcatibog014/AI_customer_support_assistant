@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, sample_tag, csrf %}
+{% from "_icons.html" import icon %}
+{% from "_article_bits.html" import status_pill %}
+{% block title %}{{ article.title }} - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {% call page_head(article.title, back=url_for('articles.index'), back_label='Help Articles') %}
+    {% if article.is_live and article.latest %}<a class="button button-quiet" href="{{ url_for('help.article', slug=article.slug) }}">{{ icon('external') }} View in the Help Center</a>{% endif %}
+    {% if can.can_edit_articles(g.user) %}<a class="button" href="{{ url_for('articles.edit', article_id=article.id) }}">{{ icon('pencil') }} Edit</a>{% endif %}
+  {% endcall %}
+  <div class="article-layout">
+    <div class="article-main">
+      <p class="article-meta">{{ status_pill(article) }}{% if article.is_sample %} {{ sample_tag() }}{% endif %}
+        <span class="muted">{{ article.category.name if article.category else 'No category' }} &middot; saved {{ article.updated_at|ago }}{% if article.updated_by %} by {{ article.updated_by.name }}{% endif %}</span></p>
+      {% if article.status == 'changed' %}
+        <p class="note note-warn">{{ icon('alert') }} <span>This working copy has changes that customers and Pen Pal don't see yet. They see version {{ article.latest.number }} until you publish.</span></p>
+      {% elif article.status == 'draft' %}
+        <p class="note note-info">{{ icon('info') }} <span>A draft: nobody outside the team sees it, and Pen Pal doesn't cite it, until you publish it.</span></p>
+      {% elif article.status == 'off' %}
+        <p class="note note-warn">{{ icon('alert') }} <span>Off the Help Center: customers can't open it, and Pen Pal doesn't cite it.</span></p>
+      {% endif %}
+      <article class="card paper prose">{{ body }}</article>
+    </div>
+    <aside class="article-side">
+      {% if can.can_edit_articles(g.user) %}
+        <section class="card">
+          <h2 class="side-title">Publishing</h2>
+          {% if article.has_changes or not article.is_live %}
+            <form method="post" action="{{ url_for('articles.publish', article_id=article.id) }}" class="stack">
+              {{ csrf() }}
+              {% if article.has_changes %}
+                <label class="field"><span class="field-label">What changed? <span class="hint">Optional</span></span>
+                  <input type="text" name="note" maxlength="200" placeholder="For example: new prices from January"></label>
+              {% endif %}
+              <button class="button button-approve" type="submit">{{ icon('check') }} {{ 'Publish' if article.has_changes else 'Publish again' }}</button>
+            </form>
+          {% else %}
+            <p class="muted">Customers see the newest version. Edit to change it.</p>
+          {% endif %}
+          <div class="side-actions">
+            {% if article.is_live %}
+              <form method="post" action="{{ url_for('articles.unpublish', article_id=article.id) }}" data-confirm="Take “{{ article.title }}” off the Help Center? Pen Pal will stop citing it.">
+                {{ csrf() }}<button class="link-button" type="submit">Take off the Help Center</button></form>
+            {% endif %}
+            <form method="post" action="{{ url_for('articles.delete', article_id=article.id) }}" data-confirm="Delete “{{ article.title }}” and all its versions? This can't be undone.">
+              {{ csrf() }}<button class="link-button danger" type="submit">Delete the article</button></form>
+          </div>
+        </section>
+      {% endif %}
+      <section class="card">
+        <h2 class="side-title">Versions</h2>
+        {% if article.versions %}
+          <ol class="version-list">
+            {% for version in article.versions %}
+              <li>
+                <a href="{{ url_for('articles.version', article_id=article.id, number=version.number) }}">Version {{ version.number }}</a>
+                {% if loop.first and article.is_live %}<span class="pill pill-ok">Live</span>{% endif %}
+                <small class="muted">{{ version.published_at|when }}{% if version.published_by %} &middot; {{ version.published_by.name }}{% endif %}</small>
+                {% if version.note %}<small>{{ version.note }}</small>{% endif %}
+              </li>
+            {% endfor %}
+          </ol>
+        {% else %}
+          <p class="muted">Not published yet.</p>
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+{% endblock %}

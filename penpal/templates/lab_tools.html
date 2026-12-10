@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Pen Pal's Tools - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {{ page_head("Pen Pal's Tools", back=url_for('lab.index'), back_label='Lab') }}
+  <div class="card prose-note">
+    <p>While it drafts, Claude may call these tools, many in one turn, for at most {{ max_steps }} turns. Each is sent with <code>strict: true</code>, so its input always fits the schema; Pen Pal checks it again before running anything.</p>
+    <p>The order tools see only the customer who wrote the ticket. The propose tools never act: they save a proposal that a person approves or declines.</p>
+  </div>
+  {% for kind, kind_name in kind_names.items() %}
+    <h2 class="tool-kind">{{ kind_name }}</h2>
+    <div class="tool-defs">
+      {% for tool, schema in rows if tool.kind == kind %}
+        <details class="card tool-def">
+          <summary><span class="mono">{{ tool.name }}</span> <span class="muted">{{ tool.description }}</span></summary>
+          <pre class="schema">{{ schema }}</pre>
+        </details>
+      {% endfor %}
+    </div>
+  {% endfor %}
+{% endblock %}

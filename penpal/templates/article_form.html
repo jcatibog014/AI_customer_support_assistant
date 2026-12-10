@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, field, select %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ 'Edit ' ~ article.title if article else 'New Article' }} - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {% if article %}
+    {{ page_head('Edit Article', back=url_for('articles.show', article_id=article.id), back_label=article.title) }}
+  {% else %}
+    {{ page_head('New Article', back=url_for('articles.index'), back_label='Help Articles') }}
+  {% endif %}
+  <div class="article-layout">
+    <form method="post" class="card stack article-form">
+      {{ csrf() }}
+      {{ field('title', 'Title', form.get('title', ''), errors.get('title'), attrs='required maxlength="150"' ~ (' autofocus' if not article else '')) }}
+      {{ select('category_id', 'Category', category_choices, form.get('category_id', ''), errors.get('category_id')) }}
+      <label class="field{% if errors.get('body') %} has-error{% endif %}">
+        <span class="field-label">Article</span>
+        <textarea name="body" class="article-body-input" rows="22" required {% if errors.get('body') %}aria-invalid="true" aria-describedby="body-error"{% endif %}>{{ form.get('body', '') }}</textarea>
+        {% if errors.get('body') %}<p class="field-error" id="body-error">{{ errors.get('body') }}</p>{% endif %}
+      </label>
+      {% if article and article.latest %}
+        {{ field('note', 'What changed?', form.get('note', ''), hint='Optional, kept with the version when you publish', attrs='maxlength="200"') }}
+      {% endif %}
+      <div class="form-actions">
+        <a class="button button-quiet" href="{{ url_for('articles.show', article_id=article.id) if article else url_for('articles.index') }}">Cancel</a>
+        <button class="button button-quiet" type="submit" name="publish" value="0">Save draft</button>
+        <button class="button button-approve" type="submit" name="publish" value="1">{{ icon('check') }} Save and publish</button>
+      </div>
+    </form>
+    <aside class="article-side">
+      <section class="card">
+        <h2 class="side-title">How to Write</h2>
+        <p class="muted small">Leave one empty line between blocks.</p>
+        <dl class="markdown-help">
+          <dt><code>## Refund times</code></dt><dd>A heading</dd>
+          <dt><code>- GCash: 1 to 3 days</code></dt><dd>A list item</dd>
+          <dt><code>1. Pack the item</code></dt><dd>A numbered step</dd>
+          <dt><code>**free**</code></dt><dd>Bold words</dd>
+          <dt><code>[Returns](/help/a/our-return-policy)</code></dt><dd>A link</dd>
+        </dl>
+        <p class="muted small">Short sections with clear headings help customers, and help Pen Pal find and cite the right part.</p>
+      </section>
+    </aside>
+  </div>
+{% endblock %}

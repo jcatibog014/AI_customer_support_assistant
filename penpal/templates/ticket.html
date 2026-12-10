@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, sample_tag %}
+{% from "_icons.html" import icon %}
+{% from "_english.html" import in_english with context %}
+{% block title %}#{{ ticket.number }} {{ ticket.subject }} - {{ APP_NAME }}{% endblock %}
+{% block head %}{% if draft_running %}<meta http-equiv="refresh" content="2">{% endif %}{% endblock %}
+{% block content %}
+  {% call page_head(ticket.subject, back=url_for('tickets.index'), back_label='Inbox') %}
+    <form method="post" action="{{ url_for('tickets.change_status', number=ticket.number) }}">
+      {{ csrf() }}
+      {% if ticket.status == 'closed' %}
+        <button class="button button-quiet" type="submit" name="status" value="open">{{ icon('retry') }} Reopen</button>
+      {% else %}
+        <button class="button button-quiet" type="submit" name="status" value="closed">{{ icon('check') }} Close</button>
+      {% endif %}
+    </form>
+  {% endcall %}
+  <p class="ticket-facts">
+    <span class="pill pill-status-{{ ticket.status }}">{{ {'open': 'Open', 'waiting': 'Waiting', 'closed': 'Closed'}[ticket.status] }}</span>
+    <span class="pill pill-channel">{{ channels[ticket.channel] }}</span>
+    {% if ticket.is_sample %}{{ sample_tag() }}{% endif %}
+    <span class="muted">#{{ ticket.number }} &middot; from {{ ticket.name }} &lt;{{ ticket.email }}&gt; &middot; {{ ticket.created_at|when }}</span>
+  </p>
+  <div class="ticket-layout">
+    <div class="ticket-main-column">
+      <ol class="thread">
+        {% for message in ticket.messages %}
+          {% set language = message_language(message) %}
+          <li class="letter letter-{{ {'customer': 'them', 'reply': 'us', 'note': 'note'}[message.kind] }}" id="message-{{ message.id }}">
+            <p class="letter-head"><strong>{{ message.author_name }}</strong>
+              {% if message.kind == 'note' %}<span class="pill pill-warn">Note for the team</span>{% elif message.kind == 'reply' %}{% set via = message.sent_via %}{% if via == 'email' %}<span class="pill pill-ok" title="{{ message.sent_note }}">{{ icon('check', 14) }} Emailed</span>{% elif via == 'tickettock' %}<span class="pill pill-ok" title="{{ message.sent_note }}">{{ icon('check', 14) }} {{ 'In Ticket Tock' if message.sent_note.startswith('Written') else 'Posted to Ticket Tock' }}</span>{% elif via == 'logged' %}<span class="pill pill-warn" title="{{ message.sent_note }}">Only logged</span>{% elif via == 'failed' %}<span class="pill pill-danger">Not delivered</span>{% else %}<span class="pill pill-ok">Sent</span>{% endif %}{% if drafted and drafted.get(message.id) %}<span class="pill" title="Pen Pal drafted it; a person checked it before it went out.">{{ 'Pen Pal draft, edited' if drafted[message.id].decision == 'edited' else 'Pen Pal draft' }}</span>{% endif %}{% endif %}
+              {% if needs_english(language) %}<span class="pill pill-language">{{ language_names[language] }}</span>{% endif %}
+              <span class="muted small">{{ message.created_at|when }}</span></p>
+            <div class="letter-body">{{ message.body }}</div>
+            {{ in_english('message', message.id, language) }}
+            {% if message.sent_via in ('logged', 'failed') %}<p class="letter-note small">{{ icon('alert', 14) }} {{ message.sent_note }}</p>{% endif %}
+          </li>
+        {% endfor %}
+      </ol>
+      {% for template in side_templates if template.startswith('_draft') %}{% include template %}{% endfor %}
+      <details class="card write-card" id="write"{% if not draft or draft.status != 'ready' %} open{% endif %}>
+        <summary><span>{{ icon('pencil') }} Write it yourself</span></summary>
+        <form method="post" action="{{ url_for('tickets.reply', number=ticket.number) }}" class="stack">
+          {{ csrf() }}
+          <label class="field"><span class="field-label">Your message</span>
+            <textarea name="body" rows="7" maxlength="10000" required></textarea></label>
+          <div class="form-actions">
+            <button class="button button-quiet" type="submit" name="kind" value="note">Add a note for the team</button>
+            <button class="button" type="submit" name="kind" value="reply">{{ icon('send') }} Send to {{ ticket.name.split()[0] }}</button>
+          </div>
+        </form>
+      </details>
+    </div>
+    <aside class="ticket-side">
+      {% for template in side_templates if not template.startswith('_draft') %}{% include template %}{% endfor %}
+      <section class="card">
+        <h2 class="side-title">Customer</h2>
+        {% if ticket.customer %}
+          <p class="customer-line"><a href="{{ url_for('customers.show', customer_id=ticket.customer.id) }}"><strong>{{ ticket.customer.name }}</strong></a>
+            <span class="muted small">{{ ticket.customer.email }}{% if ticket.customer.city %} &middot; {{ ticket.customer.city }}{% endif %}</span></p>
+          {% if ticket.customer.orders %}
+            <ul class="order-mini">
+              {% for item in ticket.customer.orders[:4] %}
+                <li{% if order and order.id == item.id %} class="is-asked"{% endif %}><span class="mono">{{ item.number }}</span>
+                  <span class="pill pill-order-{{ item.status }}">{{ item.status|capitalize }}</span>
+                  <span class="muted small">{{ item.placed_at|short_day }}</span></li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="muted small">No orders.</p>
+          {% endif %}
+        {% else %}
+          <p class="muted small">No shop customer has the email {{ ticket.email }}. Pen Pal's tools can't look up orders for this ticket.</p>
+        {% endif %}
+        {% if ticket.order_number %}<p class="muted small">They mentioned order <span class="mono">{{ ticket.order_number }}</span>{% if not order %}, which isn't theirs or doesn't exist{% endif %}.</p>{% endif %}
+      </section>
+      <section class="card">
+        <h2 class="side-title">The Customer's Link</h2>
+        <p class="muted small">{% if ticket.channel == 'web' %}The customer reads replies here.{% else %}Replies also go out by {{ channels[ticket.channel] }}.{% endif %}</p>
+        <a class="button button-quiet button-small" href="{{ customer_link }}" target="_blank" rel="noopener">{{ icon('external') }} See what the customer sees</a>
+      </section>
+    </aside>
+  </div>
+{% endblock %}

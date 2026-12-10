@@ -1,0 +1,12 @@
+{% extends "help_base.html" %}
+{% block title %}Link Not Found{% endblock %}
+{% block top_search %}{% endblock %}
+{% block layout %}
+  <main id="main" class="help-main">
+    <div class="empty">
+      <h1>This Link Doesn't Work</h1>
+      <p>It may be mistyped, or it was replaced by a newer link. Please write to us again.</p>
+      {% if g.desk %}<a class="button" href="{{ url_for('contact.new') }}">Contact us</a>{% endif %}
+    </div>
+  </main>
+{% endblock %}

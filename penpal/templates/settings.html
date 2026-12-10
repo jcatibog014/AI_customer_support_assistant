@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, field, avatar, role_badge %}
+{% from "_icons.html" import icon %}
+{% set titles = {'account': 'Account', 'preferences': 'Preferences', 'desk': 'Desk', 'team': 'Team', 'connections': 'Connections', 'history': 'History', 'usage': 'Usage'} %}
+{% block title %}{{ titles[page] }} - Settings - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {{ page_head('Settings') }}
+  <div class="settings-layout">
+    {% include "_settings_menu.html" %}
+
+    <div class="settings-panel">
+      <h2 class="settings-title">{{ titles[page] }}</h2>
+
+      {% if page == 'account' %}
+        <section class="card" id="account">
+          <h3>Your Name</h3>
+          {% if g.user.is_demo %}
+            <p class="muted">You are {{ g.user.name }}, {{ g.user.role_name }} at the demo's sample shop. The demo can't change its account.</p>
+          {% else %}
+            <p class="muted">You log in with <strong>{{ g.user.email }}</strong>.</p>
+            <form method="post" class="stack">
+              {{ csrf() }}<input type="hidden" name="action" value="account">
+              {{ field('name', 'Your name', form.get('name', g.user.name), errors.get('name'), attrs='maxlength="80" autocomplete="name" required') }}
+              <div class="form-actions"><button class="button" type="submit" data-watch-changes>Save changes</button></div>
+            </form>
+          {% endif %}
+        </section>
+        {% if not g.user.is_demo %}
+        <section class="card" id="password">
+          <h3>Password</h3>
+          <form method="post" class="stack">
+            {{ csrf() }}<input type="hidden" name="action" value="password">
+            {{ field('current_password', 'Current password', type='password', error=errors.get('current_password'), attrs='required autocomplete="current-password"') }}
+            {{ field('new_password', 'New password', type='password', error=errors.get('new_password'), hint='At least 8 characters', attrs='required autocomplete="new-password"') }}
+            {{ field('confirm_password', 'New password again', type='password', attrs='required autocomplete="new-password"') }}
+            <div class="form-actions"><button class="button" type="submit">Change password</button></div>
+          </form>
+        </section>
+        <section class="card" id="recovery">
+          <h3>Recovery Code</h3>
+          <div class="row-between">
+            <p class="muted">Lost your recovery code? Get a new one. The old one stops working.</p>
+            <form method="post" data-confirm="Make a new recovery code? The old one will stop working.">
+              {{ csrf() }}<input type="hidden" name="action" value="recovery">
+              <button class="button button-quiet" type="submit">New recovery code</button>
+            </form>
+          </div>
+        </section>
+        {% endif %}
+        <section class="card" id="log-out">
+          <h3>{{ 'Leave the Demo' if g.user.is_demo else 'Log Out' }}</h3>
+          <div class="row-between">
+            <p class="muted">{{ 'Your sample desk stays for 24 hours.' if g.user.is_demo else 'Log out on this device.' }}</p>
+            <form method="post" action="{{ url_for('auth.logout') }}">
+              {{ csrf() }}<button class="button button-quiet" type="submit">{{ 'Leave the demo' if g.user.is_demo else 'Log out' }}</button>
+            </form>
+          </div>
+        </section>
+
+      {% elif page == 'preferences' %}
+        <section class="card" id="time-zone">
+          <h3>Time Zone</h3>
+          <form method="post" class="stack">
+            {{ csrf() }}<input type="hidden" name="action" value="preferences">
+            <label class="field{% if errors.get('time_zone') %} has-error{% endif %}">
+              <span class="field-label">Time zone <span class="hint">Dates on every page use it</span></span>
+              <select name="time_zone">
+                {% set current = form.get('time_zone', g.user.time_zone) %}
+                {% for zone in zones %}<option value="{{ zone }}"{% if zone == current %} selected{% endif %}>{{ zone }}</option>{% endfor %}
+              </select>
+              {% if errors.get('time_zone') %}<p class="field-error">{{ errors.get('time_zone') }}</p>{% endif %}
+            </label>
+            <div class="form-actions"><button class="button" type="submit" data-watch-changes>Save changes</button></div>
+          </form>
+        </section>
+        <section class="card" id="appearance" data-theme-settings>
+          <h3>Appearance</h3>
+          <fieldset class="segmented">
+            <legend class="field-label">Theme</legend>
+            <label><input type="radio" name="theme" value="system"> <span>Device</span></label>
+            <label><input type="radio" name="theme" value="light"> <span>Light</span></label>
+            <label><input type="radio" name="theme" value="dark"> <span>Dark</span></label>
+          </fieldset>
+          <p class="muted small">The theme changes at once and is kept in this browser.</p>
+          <p class="muted no-js-only">Turn on JavaScript to choose a theme. Without it, the site follows your device.</p>
+        </section>
+
+      {% elif page == 'desk' %}
+        {% set admin = can.can_change_settings(g.user) %}
+        <section class="card" id="claude">
+          <h3>Claude</h3>
+          {% if practice %}
+            <p class="note note-info">{{ icon('info') }} <span>There is no Claude API key or sign-in, so {{ APP_NAME }} is in <strong>practice mode</strong>: a simple stand-in drafts for free. These choices apply once Claude is connected.</span></p>
+          {% endif %}
+          {% if not admin %}<p class="muted">Only an Admin can change these.</p>{% endif %}
+          <form method="post" class="stack">
+            {{ csrf() }}<input type="hidden" name="action" value="desk">
+            {{ field('desk_name', 'Shop name', form.get('desk_name', g.desk.name), errors.get('desk_name'), hint='Shown on top of the Help Center', attrs='required maxlength="80"' ~ ('' if admin else ' disabled')) }}
+            <fieldset class="choice-list"{% if not admin %} disabled{% endif %}>
+              <legend class="field-label">Model</legend>
+              {% set chosen = form.get('model', model) %}
+              {% for m in models.values() %}
+                <label class="choice"><input type="radio" name="model" value="{{ m.id }}"{% if m.id == chosen %} checked{% endif %}>
+                  <span><strong>{{ m.label }}</strong><span class="muted small">{{ m.note }}</span></span></label>
+              {% endfor %}
+              {% if errors.get('model') %}<p class="field-error">{{ errors.get('model') }}</p>{% endif %}
+            </fieldset>
+            <div class="field-row">
+              <label class="field{% if errors.get('draft_effort') %} has-error{% endif %}">
+                <span class="field-label">Effort for drafts <span class="hint">How hard Claude thinks</span></span>
+                <select name="draft_effort"{% if not admin %} disabled{% endif %}>
+                  {% for key, label in efforts.items() %}<option value="{{ key }}"{% if key == form.get('draft_effort', draft_effort) %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+                {% if errors.get('draft_effort') %}<p class="field-error">{{ errors.get('draft_effort') }}</p>{% endif %}
+              </label>
+              <label class="field{% if errors.get('helper_effort') %} has-error{% endif %}">
+                <span class="field-label">Effort for helpers <span class="hint">Judging, translating</span></span>
+                <select name="helper_effort"{% if not admin %} disabled{% endif %}>
+                  {% for key, label in efforts.items() %}<option value="{{ key }}"{% if key == form.get('helper_effort', helper_effort) %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+                {% if errors.get('helper_effort') %}<p class="field-error">{{ errors.get('helper_effort') }}</p>{% endif %}
+              </label>
+            </div>
+            <label class="field{% if errors.get('prompt_version') %} has-error{% endif %}">
+              <span class="field-label">Prompt for drafts <span class="hint">Try a new one in Replay and Compare or an eval run first</span></span>
+              <select name="prompt_version"{% if not admin %} disabled{% endif %}>
+                {% for key, label in prompt_versions.items() %}<option value="{{ key }}"{% if key == form.get('prompt_version', prompt_version) %} selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+              {% if errors.get('prompt_version') %}<p class="field-error">{{ errors.get('prompt_version') }}</p>{% endif %}
+            </label>
+            <h3 class="section-gap">Approvals</h3>
+            {{ field('agent_refund_limit', 'Biggest refund an Agent may approve', form.get('agent_refund_limit', refund_limit), errors.get('agent_refund_limit'), type='number', hint='In pesos. Bigger ones need a Team Lead or an Admin.', attrs='min="0" step="1" required' ~ ('' if admin else ' disabled')) }}
+            {% if admin %}<div class="form-actions"><button class="button" type="submit" data-watch-changes>Save changes</button></div>{% endif %}
+          </form>
+        </section>
+        <section class="card" id="search">
+          <h3>Search</h3>
+          <p class="muted">Published articles are cut into passages and turned into vectors, so Pen Pal finds the right part of the right article.
+            Now: {{ plural(index.articles, 'article') }}, {{ plural(index.passages, 'passage') }}{% if index.waiting %}, {{ index.waiting }} waiting for a vector{% endif %}.
+            {% if has_page('lab.passages') %}<a href="{{ url_for('lab.passages') }}">Try a search</a>.{% endif %}</p>
+          <form method="post" class="stack">
+            {{ csrf() }}<input type="hidden" name="action" value="search">
+            <fieldset class="choice-list"{% if not admin %} disabled{% endif %}>
+              <legend class="field-label">Embedder</legend>
+              {% set chosen_embedder = form.get('embed_model', index.model) %}
+              {% for value, label, note in embed_choices %}
+                <label class="choice"><input type="radio" name="embed_model" value="{{ value }}"{% if value == chosen_embedder %} checked{% endif %}>
+                  <span><strong>{{ label }}</strong><small class="muted">{{ note }}</small></span></label>
+              {% endfor %}
+              {% if errors.get('embed_model') %}<p class="field-error">{{ errors.get('embed_model') }}</p>{% endif %}
+            </fieldset>
+            {% if embed_choices|length == 1 %}<p class="muted small">Add a VOYAGE_API_KEY to search by meaning with Voyage AI.{% if g.user.is_demo %} The demo always uses the free practice embedder.{% endif %}</p>{% endif %}
+            {% if admin %}<div class="form-actions"><button class="button button-quiet" type="submit">{{ icon('retry') }} Save and index again</button></div>{% endif %}
+          </form>
+        </section>
+
+      {% elif page == 'team' %}
+        {% if new_link %}
+          <section class="card paper" id="new-link">
+            <h3>New Invite Link</h3>
+            <div class="code-row">
+              <label class="visually-hidden" for="invite-link">Invite link</label>
+              <input class="link-box" type="text" id="invite-link" value="{{ new_link }}" readonly>
+              <button class="button button-quiet" type="button" data-copy="invite-link" hidden>{{ icon('copy') }} Copy</button>
+            </div>
+            <p class="muted small">Send it to the new team member. It works once, for 7 days.</p>
+          </section>
+        {% endif %}
+        <section class="card" id="people">
+          <h3>People</h3>
+          <ul class="people-list">
+            {% for person in team %}
+              <li class="person-row{% if not person.is_active %} is-off{% endif %}">
+                {{ avatar(person) }}
+                <span class="person-name"><span><strong>{{ person.name }}</strong>{% if person.id == g.user.id %} <span class="muted">(you)</span>{% endif %}</span>
+                  <small>{{ person.email }}</small></span>
+                {% if not person.is_active %}<span class="pill">Switched off</span>{% endif %}
+                {% if can.can_change_role(g.user, person) %}
+                  <form method="post" class="person-actions">
+                    {{ csrf() }}<input type="hidden" name="action" value="role"><input type="hidden" name="user_id" value="{{ person.id }}">
+                    <label class="visually-hidden" for="role-{{ person.id }}">Role of {{ person.name }}</label>
+                    <select name="role" id="role-{{ person.id }}" data-auto-submit>
+                      {% for role in roles %}<option value="{{ role }}"{% if role == person.role %} selected{% endif %}>{{ role_names[role] }}</option>{% endfor %}
+                    </select>
+                    <button class="button button-small button-quiet" type="submit" data-auto-submit-button>Save</button>
+                  </form>
+                  <form method="post" class="person-actions"
+                        {% if person.is_active %}data-confirm="Switch off {{ person.name }}? They can't log in until you switch them on. Their name stays on the history."{% endif %}>
+                    {{ csrf() }}<input type="hidden" name="action" value="switch"><input type="hidden" name="user_id" value="{{ person.id }}">
+                    <input type="hidden" name="active" value="{{ '0' if person.is_active else '1' }}">
+                    <button class="button button-small button-quiet" type="submit">{{ 'Switch off' if person.is_active else 'Switch on' }}</button>
+                  </form>
+                {% else %}
+                  {{ role_badge(person.role, person.role_name) }}
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+        <section class="card" id="invite">
+          <h3>Invite Someone</h3>
+          {% if g.user.is_demo %}
+            <p class="muted">The demo can't make invite links. On your own desk, an Admin makes one here and sends it to the new person.</p>
+          {% else %}
+          <form method="post" class="stack">
+            {{ csrf() }}<input type="hidden" name="action" value="invite">
+            <fieldset class="choice-list">
+              <legend class="field-label">Their role</legend>
+              <label class="choice"><input type="radio" name="role" value="agent" checked>
+                <span><strong>Agent</strong><span class="muted small">Asks for drafts, edits them, approves or rejects them, and approves small refunds.</span></span></label>
+              <label class="choice"><input type="radio" name="role" value="lead">
+                <span><strong>Team Lead</strong><span class="muted small">An Agent who can also approve bigger refunds and read the history.</span></span></label>
+              <label class="choice"><input type="radio" name="role" value="admin">
+                <span><strong>Admin</strong><span class="muted small">Everything, plus the team, the desk's settings, connections and evaluations.</span></span></label>
+            </fieldset>
+            <div class="form-actions"><button class="button" type="submit">{{ icon('link') }} Make invite link</button></div>
+          </form>
+          {% endif %}
+          {% if invites %}
+            <h3 class="section-gap">Links Not Used Yet</h3>
+            <ul class="people-list">
+              {% for invite in invites %}
+                <li class="person-row">
+                  <span class="person-name">{{ role_badge(invite.role, invite.role_name) }}
+                    <small>Made {{ invite.created_at|ago }}{% if invite.created_by %} by {{ invite.created_by.name }}{% endif %} &middot; works until {{ invite.expires_at|when }}</small></span>
+                  <form method="post" class="person-actions">
+                    {{ csrf() }}<input type="hidden" name="action" value="cancel_invite"><input type="hidden" name="invite_id" value="{{ invite.id }}">
+                    <button class="button button-small button-quiet" type="submit">Cancel link</button>
+                  </form>
+                </li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </section>
+
+      {% elif page == 'history' %}
+        <section class="card" id="chain">
+          <h3>Is the History Intact?</h3>
+          {% if chain_ok %}
+            <p class="note note-ok">{{ icon('check') }} <span>All {{ plural(chain_count, 'line') }} check out: none was changed or removed after it was written.</span></p>
+          {% else %}
+            <p class="note note-danger">{{ icon('alert') }} <span>{{ chain_problem }}</span></p>
+          {% endif %}
+          <p class="muted small">Each line is chained to the one before it with a fingerprint (SHA-256), so a change to an old line shows up here.</p>
+        </section>
+        <section class="card" id="lines">
+          <h3>Newest First</h3>
+          {% if lines %}
+            <ol class="history-list">
+              {% for line in lines %}
+                <li class="history-line">
+                  <span class="history-when">{{ line.created_at|when }}</span>
+                  <span><strong>{{ line.actor_name }}</strong> {% include "_history_words.html" %}</span>
+                </li>
+              {% endfor %}
+            </ol>
+          {% else %}
+            <p class="muted">Nothing yet. Approvals, edits, rejections and changes to the team will show here.</p>
+          {% endif %}
+        </section>
+
+      {% elif page == 'usage' %}
+        <section class="card">
+          <h3>Your Drafts</h3>
+          {% if practice %}
+            <p>{{ APP_NAME }} is in <strong>practice mode</strong> (there is no Claude API key or sign-in), so everything is free and there are no limits.</p>
+          {% elif drafts_left is none %}
+            <p>You are an Admin: only the site's daily spending limit holds you.</p>
+          {% else %}
+            <p class="turns"><strong>{{ drafts_left }}</strong> of {{ per_day }} left today</p>
+            {% set used = per_day - drafts_left %}
+            <div class="turn-bar" role="img" aria-label="{{ used }} of {{ per_day }} used">{% for i in range(per_day) %}<span class="{{ 'is-used' if i < used else '' }}"></span>{% endfor %}</div>
+            <p class="muted">They start again tomorrow at 8 AM (Manila time).</p>
+          {% endif %}
+          <p class="muted">Each draft, regenerate or replay counts once. Claude in use: {{ model_label }}.</p>
+        </section>
+        <section class="card">
+          <h3>The Desk Today</h3>
+          <p>Spent on Claude and Voyage today: <strong>{{ desk_spent|dollars }}</strong></p>
+          <p class="muted">Practice drafts and sample data cost nothing.</p>
+        </section>
+      {% endif %}
+
+      {% for t in page_templates %}{% include t %}{% endfor %}
+    </div>
+  </div>
+{% endblock %}

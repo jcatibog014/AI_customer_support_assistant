@@ -1,0 +1,206 @@
+{% from "_macros.html" import csrf, sample_tag %}
+{% from "_icons.html" import icon %}
+{% from "_english.html" import in_english with context %}
+{% set first_name = ticket.name.split()[0] %}
+{% macro draft_again(label='Draft again', open=False) %}
+  {% if can.can_draft(g.user) %}
+    <details class="decide-more"{% if open %} open{% endif %}>
+      <summary><span>{{ icon('retry') }} {{ label }}</span></summary>
+      <form method="post" action="{{ url_for('drafts.start', number=ticket.number) }}" class="stack">
+        {{ csrf() }}
+        <label class="field"><span class="field-label">Tell Pen Pal what to change (optional)</span>
+          <input type="text" name="instruction" maxlength="1000" placeholder="Shorter, and offer a replacement instead"></label>
+        <div class="form-actions"><button class="button button-quiet" type="submit">{{ icon('sparkle') }} Draft a new reply</button></div>
+      </form>
+    </details>
+  {% endif %}
+{% endmacro %}
+<section class="card paper draft-card" id="draft" aria-live="polite">
+  <div class="draft-head">
+    <h2 class="side-title">Pen Pal's Draft</h2>
+    {% if draft and draft.status in ('ready', 'sent', 'rejected') %}
+      {% if draft.is_sample %}{{ sample_tag() }}{% endif %}
+      {% if draft.practice %}<span class="pill" title="Written by the free practice stand-in, not Claude.">Practice</span>{% endif %}
+      {% if draft.status == 'sent' %}<span class="pill pill-ok">{{ icon('check', 14) }} Sent</span>
+      {% elif draft.status == 'rejected' %}<span class="pill pill-danger">Rejected</span>{% endif %}
+    {% endif %}
+  </div>
+  {% if not draft or draft.status == 'replaced' %}
+    <p class="muted">Pen Pal reads the ticket, looks things up with its tools, and writes a reply for you to check. Nothing is sent.</p>
+    {% if can.can_draft(g.user) %}
+      <form method="post" action="{{ url_for('drafts.start', number=ticket.number) }}">
+        {{ csrf() }}<button class="button" type="submit">{{ icon('sparkle') }} Draft a reply</button>
+      </form>
+    {% endif %}
+  {% elif draft_running %}
+    <p class="draft-progress"><span class="spinner" aria-hidden="true"></span> Pen Pal is drafting. {{ draft.progress }}</p>
+    {% if draft.instruction %}<p class="muted small">You asked: “{{ draft.instruction }}”</p>{% endif %}
+    <p class="muted small">This page updates by itself.</p>
+  {% elif draft.status == 'failed' or draft.status in ('queued', 'running') %}
+    <p class="note note-danger">{{ icon('alert') }} <span>{{ draft.error or 'The draft stopped before the end.' }}</span></p>
+    {% if can.can_draft(g.user) %}
+      <form method="post" action="{{ url_for('drafts.start', number=ticket.number) }}">
+        {{ csrf() }}<button class="button" type="submit">{{ icon('retry') }} Try again</button>
+      </form>
+    {% endif %}
+  {% else %}
+    {% set ready = draft.status == 'ready' %}
+    {% set result = draft.review %}
+    {% if result and result.decision == 'rejected' %}
+      <p class="note note-danger">{{ icon('x') }} <span><strong>{{ result.user.name if result.user else 'Someone' }} rejected this draft</strong>
+        ({{ reasons[result.reason] }}){% if result.note %}: “{{ result.note }}”{% endif %} &middot; {{ result.created_at|when }}</span></p>
+    {% elif result %}
+      <p class="note note-ok">{{ icon('check') }} <span><strong>{{ result.user.name if result.user else 'Someone' }} sent this reply</strong>
+        &middot; {{ decision_names[result.decision] }}{% if result.changed %} ({{ result.changed }}% changed){% endif %} &middot; {{ result.created_at|when }}</span></p>
+    {% endif %}
+    {% if ready and wrote_again %}
+      <p class="note note-warn">{{ icon('alert') }} <span>{{ first_name }} wrote again after Pen Pal drafted this. Draft again, or check it answers the newest message.</span></p>
+    {% endif %}
+    {% if draft.instruction %}<p class="muted small">Drafted with the instruction: “{{ draft.instruction }}”</p>{% endif %}
+    {% if draft.flags %}
+      <ul class="flag-list" aria-label="What Pen Pal's checks noticed">
+        {% for flag in draft.flags %}
+          <li class="flag flag-{{ flag.kind }}">{{ icon('flag', 15) }} <span><strong>{{ flag_names.get(flag.kind, flag.kind) }}.</strong> {{ flag.text }}</span></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% set triage = draft.triage or {} %}
+    {% if triage %}
+      <ul class="triage" aria-label="Triage">
+        <li class="pill">{{ category_names.get(triage.category, triage.category) }}</li>
+        <li class="pill pill-priority-{{ triage.priority }}">{{ triage.priority|capitalize }} priority</li>
+        <li class="pill">{{ triage.sentiment|capitalize }}</li>
+        <li class="pill">{{ language_names.get(triage.language, triage.language) }}</li>
+        <li class="pill">{{ triage.confidence|percent }} sure</li>
+      </ul>
+      {% if triage.reason and not triage.needs_human %}<p class="muted small triage-reason">{{ triage.reason }}</p>{% endif %}
+    {% endif %}
+    {% if result and result.decision == 'edited' %}
+      <h3 class="draft-sub">What Changed</h3>
+      <p class="muted small">Red pen: crossed out is Pen Pal's, underlined is the person's.</p>
+      <div class="draft-text pen-diff">{% for kind, words in diff %}{% if kind == 'removed' %}<del>{{ words }}</del>{% elif kind == 'added' %}<ins>{{ words }}</ins>{% else %}{{ words }}{% endif %}{% endfor %}</div>
+    {% else %}
+      <div class="draft-text">{% for block in draft.blocks %}{{ block.text }}{% for n in block.cites %}<a class="cite cite-mark" href="#source-{{ n }}">{{ n }}</a>{% endfor %}{% endfor %}</div>
+    {% endif %}
+    {% if english is defined %}{{ in_english('draft', draft.id, draft_language(draft)) }}{% endif %}
+    {% if draft.citations %}
+      <h3 class="draft-sub">Sources</h3>
+      <ol class="source-list">
+        {% for citation in draft.citations %}
+          <li id="source-{{ citation.number }}">
+            <span class="cite">[{{ citation.number }}] {{ citation.title }}</span>
+            <q class="cited">{{ citation.cited_text }}</q>
+            {% if citation.article %}<a class="small" href="{{ url_for('articles.show', article_id=citation.article.id) }}">Open the article</a>{% endif %}
+          </li>
+        {% endfor %}
+      </ol>
+    {% endif %}
+    {% if draft.actions %}
+      <h3 class="draft-sub" id="proposals">Pen Pal Proposes</h3>
+      <ul class="action-list">
+        {% for action in draft.actions %}
+          <li class="action-row">
+            <p class="action-what"><strong>{{ action_names[action.kind] }}</strong>
+              {% if action.order_number %}<span class="mono">{{ action.order_number }}</span>{% endif %}
+              {% if action.amount_centavos %}{{ action.amount_centavos|pesos }}{% endif %}
+              {% if action.kind == 'replacement' %}<span>{{ action.input['items']|join(', ') }}</span>{% endif %}
+              {% if action.kind == 'address_change' %}<span>to {{ action.input.new_address }}</span>{% endif %}
+              {% if action.status == 'approved' %}<span class="pill pill-ok">{{ icon('check', 14) }} Approved by {{ action.decided_by.name if action.decided_by else 'someone' }}</span>
+              {% elif action.status == 'declined' %}<span class="pill pill-danger">Declined by {{ action.decided_by.name if action.decided_by else 'someone' }}</span>
+              {% else %}<span class="pill pill-status-waiting">Waiting for a person</span>{% endif %}</p>
+            {% if action.input.note or action.input.reason %}<p class="muted small action-why">{{ action.input.note or action.input.reason }}</p>{% endif %}
+            {% if action.note and action.status != 'pending' %}<p class="small action-note">“{{ action.note }}”</p>{% endif %}
+            {% if ready and action.status == 'pending' and can.can_review(g.user) %}
+              {% set big = needs_lead(action) %}
+              <form method="post" action="{{ url_for('review.decide', action_id=action.id) }}" class="action-decide">
+                {{ csrf() }}
+                <input type="text" name="note" maxlength="500" placeholder="A note (optional)" aria-label="A note about this decision">
+                <button class="button button-quiet button-small" type="submit" name="decision" value="decline">{{ icon('x') }} Decline</button>
+                {% if can.can_approve_action(g.user, big) %}
+                  <button class="button button-approve button-small" type="submit" name="decision" value="approve">{{ icon('check') }} Approve</button>
+                {% else %}
+                  <span class="muted small">Above {{ refund_limit|pesos }}: a Team Lead approves.</span>
+                {% endif %}
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% if draft.practice %}<p class="muted small">A practice draft: the free stand-in matches keywords. It greets and signs off in the customer's language, but its facts are the English articles' own sentences. With Claude, the whole reply is in the customer's language.</p>{% endif %}
+    <details class="timeline">
+      <summary>What Pen Pal did: {{ plural(draft.tool_calls|length, 'tool call') }} in {{ plural(draft.steps, 'step') }}</summary>
+      <ol class="timeline-list">
+        {% for call in draft.tool_calls %}
+          <li class="timeline-row{% if call.is_error %} is-error{% endif %}">
+            <span class="timeline-step">{{ call.step }}</span>
+            <div class="timeline-main">
+              <p class="timeline-name"><span class="mono">{{ call.name }}</span> <span class="muted small">{{ call.ms }} ms</span>
+                {% if call.is_error %}<span class="pill pill-danger">Error</span>{% endif %}</p>
+              {% if call.input %}<p class="timeline-input mono">{% for key, value in call.input.items() %}{{ key }}: {{ value }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+              <p class="timeline-output">{{ call.output }}</p>
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+      <p class="muted small">{{ draft.model }} · effort {{ draft.effort }} · prompt {{ draft.prompt_version }}{% if draft.seconds is not none %} · {{ draft.seconds|seconds }}{% endif %}
+        · {{ draft.input_tokens|number }} tokens in{% if draft.cache_read %} ({{ draft.cache_read|number }} from the cache){% endif %}, {{ draft.output_tokens|number }} out
+        · {% if draft.practice %}free{% else %}{{ draft.cost_micros|dollars }}{% endif %}{% if draft.fallback_used %} · a fallback model answered{% endif %}</p>
+      {% if has_page('replays.index') and can.can_draft(g.user) %}<p class="small"><a href="{{ url_for('replays.index', ticket=ticket.number) }}">{{ icon('compare', 15) }} Replay with other settings</a></p>{% endif %}
+    </details>
+    {% if result and draft.status in ('sent', 'rejected') and can.can_run_evals(g.user) %}
+      <form method="post" action="{{ url_for('evals.add_draft', draft_id=draft.id) }}" class="add-case">{{ csrf() }}
+        <label class="field"><span class="field-label">Add to a test set</span>
+          <select name="set_id">
+            {% for test_set in test_sets %}<option value="{{ test_set.id }}"{% if test_set.name == reviews_set %} selected{% endif %}>{{ test_set.name }}</option>{% endfor %}
+            {% if not test_sets|selectattr('name', 'eq', reviews_set)|list %}<option value="new" selected>{{ reviews_set }} (new)</option>{% endif %}
+          </select></label>
+        <button class="button button-quiet" type="submit">{{ icon('plus') }} Add as a case</button>
+      </form>
+      <p class="muted small">The message becomes a case; {{ 'what was sent becomes its reference' if draft.status == 'sent' else 'the reason is kept with it' }}.</p>
+    {% endif %}
+    {% if ready and can.can_review(g.user) %}
+      {% set waiting = draft.actions|selectattr('status', 'eq', 'pending')|list %}
+      {% set declined = draft.actions|selectattr('status', 'eq', 'declined')|list %}
+      <div class="decide" id="decide">
+        <details class="decide-more" id="edit"{% if declined %} open{% endif %}>
+          <summary><span>{{ icon('pencil') }} Edit the reply</span></summary>
+          <form method="post" action="{{ url_for('review.send', draft_id=draft.id) }}" class="stack">
+            {{ csrf() }}
+            <label class="field"><span class="field-label">The reply {{ first_name }} gets</span>
+              <textarea name="body" rows="12" maxlength="10000" required>{{ draft.text }}</textarea></label>
+            <div class="form-actions">
+              <button class="button" type="submit"{% if waiting %} disabled{% endif %}>{{ icon('send') }} Send the edited reply</button>
+            </div>
+          </form>
+        </details>
+        <details class="decide-more">
+          <summary><span>{{ icon('x') }} Reject the draft</span></summary>
+          <form method="post" action="{{ url_for('review.reject', draft_id=draft.id) }}" class="stack">
+            {{ csrf() }}
+            <label class="field"><span class="field-label">What is wrong</span>
+              <select name="reason" required>
+                <option value="">Choose one</option>
+                {% for value, name in reasons.items() %}<option value="{{ value }}">{{ name }}</option>{% endfor %}
+              </select></label>
+            <label class="field"><span class="field-label">A note for the team (optional)</span>
+              <input type="text" name="note" maxlength="500" placeholder="We have no store; say we sell online only"></label>
+            <div class="form-actions"><button class="button button-danger" type="submit">Reject the draft</button></div>
+          </form>
+        </details>
+        {{ draft_again() }}
+        {% if waiting %}
+          <p class="note note-warn">{{ icon('alert') }} <span>Approve or decline Pen Pal's {{ 'proposal' if waiting|length == 1 else 'proposals' }} first: the reply may promise {{ 'it' if waiting|length == 1 else 'them' }}.</span></p>
+        {% elif declined %}
+          <p class="note note-warn">{{ icon('alert') }} <span>You declined a proposal. Edit the reply so it doesn't promise it, then send.</span></p>
+        {% endif %}
+        <form method="post" action="{{ url_for('review.send', draft_id=draft.id) }}" class="form-actions">
+          {{ csrf() }}
+          <button class="button button-approve" type="submit"{% if waiting or declined %} disabled{% endif %}>{{ icon('check') }} Approve and send to {{ first_name }}</button>
+        </form>
+      </div>
+    {% elif not ready %}
+      {{ draft_again() }}
+    {% endif %}
+  {% endif %}
+</section>

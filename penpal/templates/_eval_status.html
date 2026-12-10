@@ -1,0 +1,6 @@
+{# A run's status as a pill. Needs `run`. #}
+{% from "_icons.html" import icon %}
+{% if run.status == 'done' %}<span class="pill pill-ok">{{ icon('check', 14) }} Done</span>
+{% elif run.status == 'failed' %}<span class="pill pill-danger">{{ icon('x', 14) }} Failed</span>
+{% elif run.status == 'queued' %}<span class="pill">{{ icon('clock', 14) }} Waiting</span>
+{% else %}<span class="pill pill-accent">{{ icon('clock', 14) }} {{ run.done }} of {{ run.total }}</span>{% endif %}

@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, sample_tag %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ run.set_name or 'Judge' }} Run #{{ run.id }} - {{ APP_NAME }}{% endblock %}
+{% block head %}{% if going %}<meta http-equiv="refresh" content="2">{% endif %}{% endblock %}
+{% block content %}
+  {% set names = dict(check_names, person='Person') %}
+  {% call page_head((run.set_name or 'Judge') ~ ' Run #' ~ run.id, back=url_for('evals.index'), back_label='Evaluation') %}
+    {% if run.kind == 'cases' and run.status == 'done' %}<a class="button button-quiet" href="{{ url_for('evals.compare', b=run.id) }}">{{ icon('compare') }} Compare</a>{% endif %}
+  {% endcall %}
+
+  <p class="eval-run-line muted">
+    {% include "_eval_status.html" %}
+    {% if run.is_sample %}{{ sample_tag() }}{% endif %}
+    <span>{{ label }} &middot; {{ run.created_at|ago }}{% if run.created_by %} by {{ run.created_by.name }}{% endif %}
+    {%- if run.status == 'done' %} &middot; {{ run.cost_micros|dollars if not run.practice else 'free' }}{% if run.started_at and run.finished_at %}{% set took = (run.finished_at - run.started_at).total_seconds() %} &middot; {{ 'under a second' if took < 1 else took|seconds }}{% endif %}{% endif %}</span>
+  </p>
+
+  {% if going %}
+    <p class="note note-info">{{ icon('clock') }} <span>Running case {{ run.done + 1 if run.done < run.total else run.total }} of {{ run.total }}. This page refreshes by itself.</span></p>
+  {% elif stale %}
+    <p class="note note-warn">{{ icon('alert') }} <span>This run stopped after {{ run.done }} of {{ run.total }} (the server restarted). Start it again from its test set.</span></p>
+  {% endif %}
+  {% if run.error %}<p class="note note-danger">{{ icon('alert') }} <span>{{ run.error }}</span></p>{% endif %}
+
+  {% if run.status == 'done' %}
+    {% if run.kind == 'judge' %}
+      {% set data = run.summary or {} %}
+      <ul class="eval-tiles">
+        <li class="card eval-tile eval-tile-main"><span class="eval-tile-value">{{ percent(data.get('agreement')) }}</span><span class="eval-tile-name">Agreement</span><span class="eval-tile-note">The judge and the person agree.</span></li>
+        <li class="card eval-tile"><span class="eval-tile-value">{{ data.get('both_good', 0) }}</span><span class="eval-tile-name">Both say good</span></li>
+        <li class="card eval-tile"><span class="eval-tile-value">{{ data.get('both_not', 0) }}</span><span class="eval-tile-name">Both say not</span></li>
+        <li class="card eval-tile"><span class="eval-tile-value">{{ data.get('judge_kinder', 0) }}</span><span class="eval-tile-name">Judge kinder</span><span class="eval-tile-note">It passed a draft a person didn't.</span></li>
+        <li class="card eval-tile"><span class="eval-tile-value">{{ data.get('judge_stricter', 0) }}</span><span class="eval-tile-name">Judge stricter</span><span class="eval-tile-note">It failed a draft a person sent.</span></li>
+      </ul>
+    {% else %}
+      <ul class="eval-tiles">
+        {% for name, what, value in rows %}
+          <li class="card eval-tile{% if loop.first %} eval-tile-main{% endif %}" title="{{ what }}"><span class="eval-tile-value">{{ value }}</span><span class="eval-tile-name">{{ name }}</span><span class="eval-tile-note">{{ what }}</span></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  {% endif %}
+
+  {% if run.results %}
+    <h2 class="eval-results-title">{{ 'Reviewed Drafts' if run.kind == 'judge' else 'Cases' }}</h2>
+    <ol class="eval-results">
+      {% for result in run.results %}
+        {% set failed = result.checks.items()|rejectattr('1.ok')|list %}
+        <li class="card eval-result {{ 'is-pass' if result.passed else 'is-fail' }}">
+          <details>
+            <summary>
+              <span class="eval-result-head">
+                <span class="eval-mark" aria-label="{{ 'Passed' if result.passed else 'Failed' }}">{{ icon('check' if result.passed else 'x', 16) }}</span>
+                <span class="eval-result-title">{{ result.title }}</span>
+                {% if run.kind == 'cases' %}
+                  {% for key, item in failed %}<span class="flag-chip">{{ names.get(key, key) }}</span>{% endfor %}
+                {% elif not result.passed %}<span class="flag-chip">Disagree</span>{% endif %}
+              </span>
+            </summary>
+            <div class="eval-result-body">
+              <ul class="eval-checks">
+                {% for key, item in result.checks.items() %}
+                  <li class="{{ 'is-ok' if item.ok else 'is-not' }}">{{ icon('check' if item.ok else 'x', 14) }} <strong>{{ names.get(key, key) }}</strong> <span>{{ item.detail }}</span></li>
+                {% endfor %}
+              </ul>
+              {% if result.verdict %}
+                <p class="small"><strong>Judge:</strong> correct {{ result.verdict.correct }}, complete {{ result.verdict.complete }}, tone {{ result.verdict.tone }} (out of 5).</p>
+              {% endif %}
+              {% set out = result.output or {} %}
+              {% if out.get('text') %}
+                <p class="eval-label">{{ 'The draft' if run.kind == 'judge' else "Pen Pal's reply" }}</p>
+                <p class="eval-reply">{{ out.text }}</p>
+              {% endif %}
+              {% if out.get('tools') %}
+                <p class="eval-label">Tools, in order</p>
+                <p class="eval-tools">{% for call in out.tools %}<code class="{{ 'is-error' if call.is_error }}">{{ call.name }}</code>{{ ' ' if not loop.last }}{% endfor %}</p>
+              {% endif %}
+              {% if out.get('actions') %}
+                <p class="eval-label">Proposed</p>
+                <p>{% for action in out.actions %}<span class="action-chip">{{ action.kind.replace('_', ' ') }}{% if action.amount_centavos %} {{ action.amount_centavos|pesos }}{% endif %}</span>{{ ' ' if not loop.last }}{% endfor %}</p>
+              {% endif %}
+              {% if out.get('ticket_number') %}<p class="small"><a href="{{ url_for('tickets.show', number=out.ticket_number, _anchor='draft') }}">Open ticket #{{ out.ticket_number }}</a></p>{% endif %}
+              <p class="muted small">{% if (result.ms or 0) < 1000 %}{{ result.ms or 0 }} ms{% else %}{{ (result.ms / 1000)|seconds }}{% endif %}{% if not run.practice %} &middot; {{ result.cost_micros|dollars }}{% endif %}{% if out.get('steps') %} &middot; {{ plural(out.steps, 'step') }}{% endif %}</p>
+            </div>
+          </details>
+        </li>
+      {% endfor %}
+    </ol>
+  {% endif %}
+{% endblock %}

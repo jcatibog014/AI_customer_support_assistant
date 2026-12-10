@@ -1,0 +1,41 @@
+{% extends "help_base.html" %}
+{% from "_icons.html" import icon, blank_card %}
+{% block title %}Help Center - {{ g.desk.name }}{% endblock %}
+{% block top_search %}{% endblock %}
+{% block help_content %}
+  <section class="help-hero">
+    <h1>How Can We Help?</h1>
+    <form class="help-search" method="get" action="{{ url_for('help.search_page') }}" role="search">
+      <input type="search" name="q" placeholder="Search, like “refund GCash”" aria-label="Search for answers" required>
+      <button class="button" type="submit" aria-label="Search">{{ icon('search') }} <span class="hide-small">Search</span></button>
+    </form>
+  </section>
+  {% if shelf or loose %}
+    <div class="help-shelf">
+      {% for category, rows in shelf %}
+        <section class="card paper help-category">
+          <h2><a href="{{ url_for('help.category', slug=category.slug) }}">{{ category.name }}</a></h2>
+          {% if category.description %}<p class="muted">{{ category.description }}</p>{% endif %}
+          <ul class="help-links">
+            {% for article in rows[:4] %}<li><a href="{{ url_for('help.article', slug=article.slug) }}">{{ article.title }}</a></li>{% endfor %}
+          </ul>
+          {% if rows|length > 4 %}<a class="more-link" href="{{ url_for('help.category', slug=category.slug) }}">All {{ rows|length }} articles &rarr;</a>{% endif %}
+        </section>
+      {% endfor %}
+      {% if loose %}
+        <section class="card paper help-category">
+          <h2>More Answers</h2>
+          <ul class="help-links">
+            {% for article in loose %}<li><a href="{{ url_for('help.article', slug=article.slug) }}">{{ article.title }}</a></li>{% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="empty">
+      {{ blank_card(84, 'empty-card') }}
+      <h2>No Articles Yet</h2>
+      <p>The team hasn't published any help articles yet.</p>
+    </div>
+  {% endif %}
+{% endblock %}

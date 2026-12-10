@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% from "_icons.html" import icon %}
+{% block title %}Home - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {{ page_head('Hello, ' ~ g.user.first_name) }}
+  {% if practice %}
+    <p class="note note-info">{{ icon('info') }} <span>{{ APP_NAME }} is in <strong>practice mode</strong>: there is no Claude API key or sign-in, so drafts are made by a simple stand-in, for free.</span></p>
+  {% endif %}
+  {# Three clipped sheets: the three steps of a reply. Each shows its button once that part of the app exists. #}
+  <ol class="steps">
+    <li class="step paper">
+      <span class="step-number" aria-hidden="true">1</span>
+      <h2>A Customer Writes In</h2>
+      <p>Questions arrive from the Help Center's contact form, your email inbox or Ticket Tock, and wait in the Inbox.</p>
+      {% if has_page('tickets.index') %}<a class="button button-quiet" href="{{ url_for('tickets.index') }}">{{ icon('inbox') }} Open the inbox</a>{% endif %}
+    </li>
+    <li class="step paper">
+      <span class="step-number" aria-hidden="true">2</span>
+      <h2>{{ APP_NAME }} Drafts a Reply</h2>
+      <p>It looks up your help articles, the customer and their orders with its tools, then writes a reply that cites its sources.</p>
+      {% if has_page('articles.index') %}<a class="button button-quiet" href="{{ url_for('articles.index') }}">{{ icon('book') }} See the help articles</a>{% endif %}
+    </li>
+    <li class="step paper">
+      <span class="step-number" aria-hidden="true">3</span>
+      <h2>You Check and Sign It</h2>
+      <p>Nothing reaches a customer until a person approves it. Edit the draft, reject it with a reason, or approve and send.</p>
+      {% if has_page('review.index') %}<a class="button" href="{{ url_for('review.index') }}">{{ icon('review') }} Review drafts</a>{% endif %}
+    </li>
+  </ol>
+  {% for panel in home_panels or [] %}{% include panel %}{% endfor %}
+{% endblock %}

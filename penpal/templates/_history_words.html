@@ -1,0 +1,21 @@
+{# One history line as words (the stored line keeps the facts; the words can change). `line` is an AuditEvent. #}
+{%- set v = line.verb -%}
+{%- if v == 'joined' -%}joined the team as {{ ROLE_NAMES.get(line.new_value, line.new_value) }}.
+{%- elif v == 'invite_made' -%}made an invite link for {{ A_ROLE.get(line.new_value, line.new_value) }}.
+{%- elif v == 'invite_cancelled' -%}cancelled an invite link for {{ A_ROLE.get(line.old_value, line.old_value) }}.
+{%- elif v == 'role_changed' -%}made {{ line.note }} {{ A_ROLE.get(line.new_value, line.new_value) }} (was {{ ROLE_NAMES.get(line.old_value, line.old_value) }}).
+{%- elif v == 'switched_off' -%}switched off {{ line.note }}'s account.
+{%- elif v == 'switched_on' -%}switched {{ line.note }}'s account back on.
+{%- elif v == 'setting_changed' -%}changed the setting “{{ SETTING_NAMES.get(line.field, line.field) }}” from {{ line.old_value }} to {{ line.new_value }}.
+{%- elif v == 'article_published' -%}published version {{ line.new_value }} of the article “{{ line.note }}”.
+{%- elif v == 'article_unpublished' -%}took the article “{{ line.note }}” off the Help Center.
+{%- elif v == 'article_deleted' -%}deleted the article “{{ line.note }}”.
+{%- elif v == 'reply_sent' -%}sent a reply on ticket #{{ line.new_value }}{% if line.note %} ({{ line.note }}){% endif %}.
+{%- elif v == 'draft_rejected' -%}rejected Pen Pal's draft on ticket #{{ line.new_value }} ({{ line.note }}).
+{%- elif v == 'action_approved' -%}approved Pen Pal's proposal to {{ line.new_value }} ({{ line.note }}).
+{%- elif v == 'action_declined' -%}declined Pen Pal's proposal to {{ line.new_value }} ({{ line.note }}).
+{%- elif v == 'connection_saved' -%}connected {{ 'the mailbox' if line.field == 'mailbox' else 'Ticket Tock at' }} {{ line.new_value }}.
+{%- elif v == 'connection_removed' -%}disconnected {{ 'the mailbox' if line.field == 'mailbox' else 'Ticket Tock at' }} {{ line.old_value }}.
+{%- elif v == 'ticket_status' -%}marked ticket {{ line.note }} {{ line.new_value }} (was {{ line.old_value }}).
+{%- else -%}{{ line.verb.replace('_', ' ') }}{% if line.note %}: {{ line.note }}{% endif %}.
+{%- endif -%}

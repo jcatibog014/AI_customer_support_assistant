@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ version.title }}, Version {{ version.number }} - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {% call page_head('Version ' ~ version.number ~ ': ' ~ version.title, back=url_for('articles.show', article_id=article.id), back_label=article.title) %}
+    {% if can.can_edit_articles(g.user) and (version.title != article.title or version.body != article.body) %}
+      <form method="post" action="{{ url_for('articles.restore', article_id=article.id, number=version.number) }}" data-confirm="Put version {{ version.number }} into the working copy? Your unpublished changes are replaced.">
+        {{ csrf() }}<button class="button button-quiet" type="submit">{{ icon('retry') }} Restore this version</button></form>
+    {% endif %}
+  {% endcall %}
+  <p class="muted">Published {{ version.published_at|when }}{% if version.published_by %} by {{ version.published_by.name }}{% endif %}{% if version.note %} &middot; {{ version.note }}{% endif %}</p>
+  <article class="card paper prose article-alone">{{ body }}</article>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "help_base.html" %}
+{% from "_macros.html" import csrf, textarea %}
+{% from "_icons.html" import icon %}
+{% block title %}Your Question #{{ ticket.number }} - {{ g.desk.name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block help_content %}
+  <div class="public-ticket">
+    <h1>{{ ticket.subject }}</h1>
+    <p class="muted small">Question #{{ ticket.number }} &middot; {{ {'open': 'We are on it.', 'waiting': 'We replied. Write back any time.', 'closed': 'Closed. Write again to reopen it.'}[ticket.status] }}</p>
+    <ol class="thread">
+      {% for message in messages %}
+        <li class="letter {{ 'letter-them' if message.kind == 'customer' else 'letter-us' }}">
+          <p class="letter-head"><strong>{{ message.author_name if message.kind == 'customer' else g.desk.name }}</strong>
+            <span class="muted small">{{ message.created_at|when }}</span></p>
+          <div class="letter-body">{{ message.body }}</div>
+        </li>
+      {% endfor %}
+    </ol>
+    <form method="post" class="card stack">
+      {{ csrf() }}
+      {{ textarea('message', 'Write back', '', errors.get('message'), attrs='required rows="5" maxlength="10000"') }}
+      <div class="form-actions"><button class="button" type="submit">{{ icon('send') }} Send</button></div>
+    </form>
+    <p class="muted small">This page's address is your private key to this conversation. Don't share it.</p>
+  </div>
+{% endblock %}
+{% block still_need_help %}{% endblock %}

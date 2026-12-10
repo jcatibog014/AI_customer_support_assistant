@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, empty %}
+{% block title %}Insights - {{ APP_NAME }}{% endblock %}
+{% set DECISION_LABELS = {'approved': 'Sent as written', 'edited': 'Edited, then sent', 'rejected': 'Rejected'} %}
+{% set SERIES = {'approved': 'a', 'edited': 'b', 'rejected': 'c'} %}
+{% macro legend() %}
+  <ul class="viz-legend" aria-label="Colors">
+    {% for key in ('approved', 'edited', 'rejected') %}<li><span class="swatch swatch-{{ SERIES[key] }}" aria-hidden="true"></span>{{ DECISION_LABELS[key] }}</li>{% endfor %}
+  </ul>
+{% endmacro %}
+{% macro words_for(row) -%}
+  {{ row.total }} decided: {{ row.counts['approved'] }} sent as written, {{ row.counts['edited'] }} edited, {{ row.counts['rejected'] }} rejected
+{%- endmacro %}
+{% block content %}
+  {{ page_head('Insights') }}
+  {% include "_insights_tabs.html" %}
+
+  <div class="insights-bar">
+    <p class="muted">How people decided on Pen Pal's drafts in the last {{ report.days }} days.</p>
+    <ul class="tabs tabs-small" aria-label="Period">
+      {% for days in periods %}
+        <li><a href="{{ url_for('insights.index', days=days, by=split if split != 'category' else None) }}"{% if days == report.days %} aria-current="page"{% endif %}>{{ days }} days</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  {% set all = report.decided %}
+  {% if not all.total %}
+    {{ empty('No Decisions Yet', "When people send or reject Pen Pal's drafts, you'll see here how often they changed them, and why.") }}
+  {% else %}
+    <ul class="eval-tiles insights-tiles">
+      <li class="card eval-tile"><span class="eval-tile-value">{{ all.total }}</span><span class="eval-tile-name">Drafts decided</span><span class="eval-tile-note">Pen Pal made {{ plural(report.made, 'draft') }}.</span></li>
+      <li class="card eval-tile tile-a"><span class="eval-tile-value">{{ all.share('approved')|percent }}</span><span class="eval-tile-name">Sent as written</span><span class="eval-tile-note">{{ all.counts['approved'] }} without a change.</span></li>
+      <li class="card eval-tile tile-b"><span class="eval-tile-value">{{ all.share('edited')|percent }}</span><span class="eval-tile-name">Edited, then sent</span><span class="eval-tile-note">{% if all.average_change is not none %}{{ all.average_change }}% of the words changed, on average.{% else %}None edited.{% endif %}</span></li>
+      <li class="card eval-tile tile-c"><span class="eval-tile-value">{{ all.share('rejected')|percent }}</span><span class="eval-tile-name">Rejected</span><span class="eval-tile-note">{{ all.counts['rejected'] }} answered by hand.</span></li>
+      <li class="card eval-tile"><span class="eval-tile-value">{{ report.action_share|percent }}</span><span class="eval-tile-name">Proposals approved</span><span class="eval-tile-note">{% if report.actions %}{{ report.actions['approved'] }} of {{ report.actions['approved'] + report.actions['declined'] }} refunds and other actions.{% else %}None decided.{% endif %}</span></li>
+      <li class="card eval-tile"><span class="eval-tile-value">{% if report.cost_micros is not none %}{{ report.cost_micros|dollars }}{% else %}Free{% endif %}</span><span class="eval-tile-name">Cost per draft</span><span class="eval-tile-note">{% if report.real_drafts %}{{ plural(report.real_drafts, 'draft') }} by Claude{% if report.seconds is not none %}; the middle one took {{ report.seconds|seconds }}{% endif %}.{% else %}Only practice drafts so far.{% endif %}</span></li>
+    </ul>
+
+    <section class="card insights-card">
+      <div class="insights-card-head">
+        <h2>Decisions per {{ 'Day' if report.trend_days == 1 else 'Week' }}</h2>
+        {{ legend() }}
+      </div>
+      {% set top = bar_max(report.trend) %}
+      {% set slot = 100 / report.trend|length %}
+      <svg class="viz trend-chart" width="100%" height="210" role="img" aria-labelledby="trend-title">
+        <title id="trend-title">Drafts decided per {{ 'day' if report.trend_days == 1 else 'week' }}, newest on the right. The table below has the numbers.</title>
+        <line class="viz-axis" x1="0" x2="100%" y1="176" y2="176"></line>
+        {% for row in report.trend %}
+          {% set x = slot * loop.index0 + slot * 0.2 %}
+          {% set y = namespace(v=176) %}
+          <g class="viz-hit">
+            <title>{{ row.key|short_day }}: {{ words_for(row) }}</title>
+            <rect class="viz-target" x="{{ slot * loop.index0 }}%" y="0" width="{{ slot }}%" height="200"></rect>
+            {% for key in ('approved', 'edited', 'rejected') %}
+              {% set h = (row.counts[key] / top * 140)|round(1) %}
+              {% if h > 0 %}
+                {% set y.v = y.v - h %}
+                <rect class="viz-{{ SERIES[key] }}" x="{{ x }}%" y="{{ y.v }}" width="{{ slot * 0.6 }}%" height="{{ h }}" rx="2"></rect>
+              {% endif %}
+            {% endfor %}
+            {% if row.total %}<text class="viz-value" x="{{ x + slot * 0.3 }}%" y="{{ y.v - 6 }}" text-anchor="middle">{{ row.total }}</text>{% endif %}
+            <text class="viz-tick" x="{{ x + slot * 0.3 }}%" y="196" text-anchor="middle">{{ row.key|short_day }}</text>
+          </g>
+        {% endfor %}
+      </svg>
+      <details class="viz-table">
+        <summary>Show the numbers</summary>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>{{ 'Day' if report.trend_days == 1 else 'Week from' }}</th><th class="num">Decided</th><th class="num">As written</th><th class="num">Edited</th><th class="num">Rejected</th></tr></thead>
+            <tbody>
+              {% for row in report.trend %}
+                <tr><td>{{ row.key|short_day }}</td><td class="num">{{ row.total }}</td><td class="num">{{ row.counts['approved'] }}</td><td class="num">{{ row.counts['edited'] }}</td><td class="num">{{ row.counts['rejected'] }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="card insights-card" id="split">
+      <div class="insights-card-head">
+        <h2>Decisions by {{ dict(splits)[split] }}</h2>
+        {{ legend() }}
+      </div>
+      <ul class="tabs tabs-small" aria-label="Split by">
+        {% for key, name in splits %}
+          <li><a href="{{ url_for('insights.index', days=report.days, by=key, _anchor='split') }}"{% if key == split %} aria-current="page"{% endif %}>{{ name }}</a></li>
+        {% endfor %}
+      </ul>
+      <div class="table-wrap">
+        <table class="table split-table">
+          <thead><tr><th>{{ dict(splits)[split] }}</th><th class="num">Decided</th><th class="split-bar-head"><span class="visually-hidden">Share of each decision</span></th><th class="num hide-small">As written</th><th class="num hide-small">Edited</th><th class="num hide-small">Rejected</th><th class="num hide-small">Average change</th></tr></thead>
+          <tbody>
+            {% for row in report.splits[split] %}
+              <tr>
+                <td>{{ names[split].get(row.key, row.key) }}</td>
+                <td class="num">{{ row.total }}</td>
+                <td class="split-bar">
+                  <svg class="viz" width="100%" height="14" role="img" aria-label="{{ words_for(row) }}">
+                    <clipPath id="split-clip-{{ loop.index }}"><rect width="100%" height="14" rx="4"></rect></clipPath>
+                    <g clip-path="url(#split-clip-{{ loop.index }})">
+                      {% set start = namespace(v=0) %}
+                      {% for key in ('approved', 'edited', 'rejected') %}
+                        {% set w = (row.share(key) * 100)|round(2) %}
+                        {% if w > 0 %}<rect class="viz-{{ SERIES[key] }}" x="{{ start.v }}%" y="0" width="{{ w }}%" height="14"><title>{{ DECISION_LABELS[key] }}: {{ row.counts[key] }} of {{ row.total }} ({{ row.share(key)|percent }})</title></rect>{% endif %}
+                        {% set start.v = start.v + w %}
+                      {% endfor %}
+                    </g>
+                  </svg>
+                </td>
+                <td class="num hide-small">{{ row.share('approved')|percent }}</td>
+                <td class="num hide-small">{{ row.share('edited')|percent }}</td>
+                <td class="num hide-small">{{ row.share('rejected')|percent }}</td>
+                <td class="num hide-small">{% if row.average_change is not none %}{{ row.average_change }}%{% else %}&ndash;{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if split == 'prompt' and report.splits['prompt']|length == 1 %}<p class="muted small">Every draft here used the same prompt. Replay and Compare tries another one.</p>{% endif %}
+    </section>
+
+    <div class="insights-pair">
+      <section class="card insights-card">
+        <h2>Why Drafts Were Rejected</h2>
+        {% if report.reasons %}
+          {% set most = report.reasons[0][1] %}
+          <table class="table bar-table">
+            <tbody>
+              {% for key, count in report.reasons %}
+                <tr><td class="bar-name">{{ reasons.get(key, key) }}</td>
+                  <td class="bar-cell"><svg class="viz" width="100%" height="12" aria-hidden="true"><rect class="viz-c" width="{{ (count / most * 100)|round(2) }}%" height="12" rx="3"></rect></svg></td>
+                  <td class="num">{{ count }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="muted">No draft was rejected.</p>
+        {% endif %}
+      </section>
+      <section class="card insights-card">
+        <h2>How Much People Changed</h2>
+        {% set most = report.sizes|map(attribute=3)|max %}
+        {% if most %}
+          <table class="table bar-table">
+            <tbody>
+              {% for key, name, note, count in report.sizes %}
+                <tr><td class="bar-name">{{ name }}<span class="muted small block">{{ note }}</span></td>
+                  <td class="bar-cell"><svg class="viz" width="100%" height="12" aria-hidden="true">{% if count %}<rect class="viz-b" width="{{ (count / most * 100)|round(2) }}%" height="12" rx="3"></rect>{% endif %}</svg></td>
+                  <td class="num">{{ count }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="muted">No draft was edited.</p>
+        {% endif %}
+      </section>
+    </div>
+  {% endif %}
+{% endblock %}

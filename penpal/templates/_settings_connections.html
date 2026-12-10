@@ -1,0 +1,74 @@
+{# Settings > Connections: the email inbox and Ticket Tock (views/connections.py). #}
+{% from "_macros.html" import csrf, field, sample_tag %}
+{% from "_icons.html" import icon %}
+{% set admin = can.can_change_settings(g.user) and not g.user.is_demo %}
+{% set here = url_for('settings.page', name='connections') %}
+
+<section class="card" id="email">
+  <h3>Email</h3>
+  <p class="muted">Customers write to the shop's mailbox. Each new email becomes a ticket, and answers to a ticket's emails join it. Approved replies go out from the mailbox, in the same email thread.</p>
+  {% if mailbox %}
+    <div class="connection-status">
+      <p><strong>{{ mailbox.address }}</strong>{% if mailbox.is_sample %} {{ sample_tag() }}{% endif %}<br>
+        <span class="muted small">{% if mailbox.last_checked_at %}Last checked {{ mailbox.last_checked_at|ago }}: {{ count_words(mailbox.last_counts) }}{% if mailbox.last_counts.get('skipped') %} ({{ mailbox.last_counts.skipped }} skipped){% endif %}.{% else %}Not checked yet.{% endif %}</span></p>
+      <form method="post" action="{{ url_for('connections.check_mail') }}">{{ csrf() }}<input type="hidden" name="back" value="{{ here }}#email">
+        <button class="button button-quiet" type="submit">{{ icon('inbox') }} Check mail</button></form>
+    </div>
+    {% if mailbox.last_error %}<p class="note note-danger">{{ icon('alert') }} <span>{{ mailbox.last_error }}</span></p>{% endif %}
+    {% if mailbox.is_sample %}<p class="muted small">A sample mailbox: Check mail brings in made-up emails (a new question, a customer answering their ticket, and an out-of-office reply that is skipped). Replies are only logged.</p>{% endif %}
+  {% else %}
+    <p class="muted">No mailbox is connected. Replies to email tickets are only logged.</p>
+  {% endif %}
+  {% if admin %}
+    <form method="post" class="stack connection-form">
+      {{ csrf() }}<input type="hidden" name="action" value="mailbox">
+      <div class="field-row">
+        {{ field('address', 'Gmail address', form.get('address', mailbox.address if mailbox and not mailbox.is_sample else ''), errors.get('address'), type='email', attrs='required maxlength="254" autocomplete="off"') }}
+        {{ field('password', 'App password', '', None, type='password', hint=('Leave empty to keep the saved one' if mailbox and not mailbox.is_sample else 'From your Google account'), attrs='maxlength="40" autocomplete="new-password"') }}
+      </div>
+      <p class="muted small">Make an app password in your Google account: Security, 2-Step Verification, App passwords. Pen Pal reads the inbox without marking anything as read, and keeps the password encrypted.</p>
+      <div class="form-actions">
+        {% if mailbox %}<button class="button button-quiet" type="submit" form="mailbox-remove">Disconnect</button>{% endif %}
+        <button class="button" type="submit">{{ icon('link') }} Save and test</button>
+      </div>
+    </form>
+    {% if mailbox %}<form method="post" id="mailbox-remove" data-confirm="Disconnect {{ mailbox.address }}? Email tickets stay; replies to them will only be logged.">{{ csrf() }}<input type="hidden" name="action" value="mailbox_remove"></form>{% endif %}
+  {% elif not g.user.is_demo %}
+    <p class="muted small">Only an Admin can connect or change the mailbox.</p>
+  {% endif %}
+</section>
+
+<section class="card" id="tickettock">
+  <h3>Ticket Tock</h3>
+  <p class="muted">Pen Pal drafts replies for the tickets in Ticket Tock, the team's ticket system. Sync now brings in new tickets and messages; an approved reply is posted back there, with your name in Ticket Tock's history.</p>
+  {% if connection %}
+    <div class="connection-status">
+      <p><strong>{{ connection.base_url }}</strong>{% if connection.is_sample %} {{ sample_tag() }}{% endif %}<br>
+        <span class="muted small">Key <code>{{ connection.key_hint }}&hellip;</code> &middot; {% if connection.last_synced_at %}last synced {{ connection.last_synced_at|ago }}: {{ count_words(connection.last_counts) }}.{% else %}not synced yet.{% endif %}</span></p>
+      <form method="post" action="{{ url_for('connections.sync') }}">{{ csrf() }}<input type="hidden" name="back" value="{{ here }}#tickettock">
+        <button class="button button-quiet" type="submit">{{ icon('retry') }} Sync now</button></form>
+    </div>
+    {% if connection.last_error %}<p class="note note-danger">{{ icon('alert') }} <span>{{ connection.last_error }}</span></p>{% endif %}
+    {% if connection.is_sample %}<p class="muted small">A sample Ticket Tock: Sync now brings in a made-up ticket and a new message on one of the demo's Ticket Tock tickets.</p>{% endif %}
+  {% else %}
+    <p class="muted">Ticket Tock isn't connected.</p>
+  {% endif %}
+  {% if admin %}
+    <form method="post" class="stack connection-form">
+      {{ csrf() }}<input type="hidden" name="action" value="tickettock">
+      <div class="field-row">
+        {{ field('base_url', "Ticket Tock's address", form.get('base_url', connection.base_url if connection and not connection.is_sample else ''), errors.get('base_url'), type='url', attrs='required maxlength="300" placeholder="https://ticket-tock.onrender.com"') }}
+        {{ field('api_key', 'API key', '', None, type='password', hint=('Leave empty to keep the saved one' if connection and not connection.is_sample else 'Starts with tt_'), attrs='maxlength="100" autocomplete="off"') }}
+      </div>
+      <p class="muted small">In Ticket Tock, an Admin makes the key in Admin, Connections. It is shown there once; Pen Pal keeps it encrypted.</p>
+      <div class="form-actions">
+        {% if connection %}<button class="button button-quiet" type="submit" form="tickettock-remove">Disconnect</button>{% endif %}
+        <button class="button" type="submit">{{ icon('link') }} Save and test</button>
+      </div>
+    </form>
+    {% if connection %}<form method="post" id="tickettock-remove" data-confirm="Disconnect Ticket Tock? Its tickets stay here; replies to them can't be posted until you connect it again.">{{ csrf() }}<input type="hidden" name="action" value="tickettock_remove"></form>{% endif %}
+  {% elif not g.user.is_demo %}
+    <p class="muted small">Only an Admin can connect or change Ticket Tock.</p>
+  {% endif %}
+  {% if g.user.is_demo %}<p class="muted small">The demo can't connect a real mailbox or Ticket Tock. On your own desk, an Admin connects them here.</p>{% endif %}
+</section>

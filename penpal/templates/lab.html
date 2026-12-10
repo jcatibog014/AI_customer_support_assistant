@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% from "_icons.html" import icon %}
+{% block title %}Lab - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {{ page_head('Lab') }}
+  <ul class="tool-grid">
+    {% for endpoint, title, icon_name, note in tools %}
+      <li class="card paper tool-card">
+        <h2>{{ icon(icon_name, 20) }} {{ title }}</h2>
+        <p class="muted">{{ note }}</p>
+        <a class="button button-quiet" href="{{ url_for(endpoint) }}">Open {{ title }}</a>
+      </li>
+    {% endfor %}
+  </ul>
+{% endblock %}

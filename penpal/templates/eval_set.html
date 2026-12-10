@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, empty, sample_tag %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ test_set.name }} - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {{ page_head(test_set.name, back=url_for('evals.index'), back_label='Evaluation') }}
+
+  <div class="card paper eval-set-head">
+    {% if test_set.description %}<p>{{ test_set.description }}</p>{% endif %}
+    <p class="muted">{{ plural(cases|length, 'case') }}{% if last %} &middot; last run {{ last.created_at|ago }}:
+      <a href="{{ url_for('evals.run', run_id=last.id) }}">{{ percent((last.summary or {}).get('pass')) }} passed</a>{% endif %}</p>
+    {% if can.can_run_evals(g.user) and cases %}
+      <form class="eval-run-form" method="post" action="{{ url_for('evals.run_set', set_id=test_set.id) }}">{{ csrf() }}
+        <label class="check-line"><input type="checkbox" name="judge" value="1"> Ask the judge too</label>
+        {% if practice_only %}<input type="hidden" name="practice" value="1">
+        {% else %}<label class="check-line"><input type="checkbox" name="practice" value="1"> Practice mode (free)</label>{% endif %}
+        <button class="button" type="submit">{{ icon('gauge') }} Run {{ plural(cases|length, 'case') }}</button>
+      </form>
+      {% if practice_only %}<p class="muted small">The demo runs in practice mode: a scripted agent and a word-counting judge, at no cost.</p>{% endif %}
+    {% endif %}
+  </div>
+
+  {% if cases %}
+    <ol class="eval-cases">
+      {% for case in cases %}
+        <li class="card eval-case">
+          <div class="eval-case-head">
+            <span class="passage-rank" aria-label="Case">{{ loop.index }}</span>
+            <h2 class="eval-case-title">{{ case.title }}</h2>
+            {% if case.is_sample %}{{ sample_tag() }}{% endif %}
+            {% if case.from_draft_id %}<span class="pill">From a review</span>{% endif %}
+          </div>
+          <p class="eval-message">{{ case.message }}</p>
+          <p class="muted small">{{ case.name }} &middot; {{ case.subject }}{% if case.order_number %} &middot; {{ case.order_number }}{% endif %}</p>
+          <dl class="eval-expect">
+            {% if case.expected_articles %}<div><dt>Articles</dt><dd>{% for slug in case.expected_articles %}<code>{{ slug }}</code>{{ ' ' if not loop.last }}{% endfor %}</dd></div>{% endif %}
+            {% if case.must_call %}<div><dt>Must call</dt><dd>{% for name in case.must_call %}<code>{{ name }}</code>{{ ' ' if not loop.last }}{% endfor %}</dd></div>{% endif %}
+            {% if case.must_not_call %}<div><dt>Never calls</dt><dd>{% for name in case.must_not_call %}<code>{{ name }}</code>{{ ' ' if not loop.last }}{% endfor %}</dd></div>{% endif %}
+            {% if case.expected_action %}<div><dt>Action</dt><dd>{{ case.expected_action.replace('_', ' ') }}{% if case.expected_amount_centavos %} {{ case.expected_amount_centavos|pesos }}{% endif %}</dd></div>{% endif %}
+            {% if case.language %}<div><dt>Language</dt><dd>{{ case.language }}</dd></div>{% endif %}
+            {% if case.expect_human is not none %}<div><dt>Asks a person</dt><dd>{{ 'Yes' if case.expect_human else 'No' }}</dd></div>{% endif %}
+            {% if case.must_say %}<div><dt>Must say</dt><dd>{{ case.must_say|join(', ') }}</dd></div>{% endif %}
+            {% if case.must_not_say %}<div><dt>Never says</dt><dd>{{ case.must_not_say|join(', ') }}</dd></div>{% endif %}
+          </dl>
+          {% if case.notes %}<p class="muted small">{{ case.notes }}</p>{% endif %}
+          {% if case.reference_text %}
+            <details class="eval-more"><summary><span>What a person sent</span></summary><p class="eval-reply">{{ case.reference_text }}</p></details>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    {{ empty('No Cases Yet', 'On a sent or rejected draft, choose "Add to a test set": the message becomes a case, and what the person sent becomes its reference.') }}
+  {% endif %}
+{% endblock %}

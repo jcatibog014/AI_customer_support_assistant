@@ -1,0 +1,21 @@
+{% extends "help_base.html" %}
+{% block title %}{{ version.title }} - {{ g.desk.name }} Help Center{% endblock %}
+{% block help_content %}
+  <nav class="crumbs" aria-label="Breadcrumbs"><a href="{{ url_for('help.index') }}">Help Center</a>
+    {% if article.category %}<span aria-hidden="true">/</span> <a href="{{ url_for('help.category', slug=article.category.slug) }}">{{ article.category.name }}</a>{% endif %}</nav>
+  <div class="help-article-layout">
+    <article class="card paper prose help-article">
+      <h1>{{ version.title }}</h1>
+      <p class="muted small">Updated {{ version.published_at|day }}</p>
+      {{ body }}
+    </article>
+    {% if related %}
+      <aside class="card help-related">
+        <h2>Related Articles</h2>
+        <ul class="help-links">
+          {% for other in related %}<li><a href="{{ url_for('help.article', slug=other.slug) }}">{{ other.latest.title }}</a></li>{% endfor %}
+        </ul>
+      </aside>
+    {% endif %}
+  </div>
+{% endblock %}

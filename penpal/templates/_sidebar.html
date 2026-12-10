@@ -1,0 +1,39 @@
+{% from "_icons.html" import logo, icon %}
+{% from "_macros.html" import avatar %}
+{% from "_view_as.html" import view_as_form %}
+{% set page = request.endpoint or '' %}
+{% set section = page.split('.')[0] %}
+{# One menu entry. It shows only once its part of the app exists (later stages add them). #}
+{% macro link(endpoint, label, icon_name, here) %}
+  {% if has_page(endpoint) %}
+  <li><a href="{{ url_for(endpoint) }}"{% if here %} aria-current="page"{% endif %}>{{ icon(icon_name) }} <span>{{ label }}</span></a></li>
+  {% endif %}
+{% endmacro %}
+<aside class="sidebar">
+  <div class="sidebar-top">
+    <a class="logo" href="{{ url_for('home.index') }}">{{ logo(34) }} <span>{{ APP_NAME }}</span></a>
+    {% if g.user.is_demo %}<span class="demo-tag" title="A sample desk, deleted after 24 hours.">Demo</span>{% endif %}
+    <button class="menu-button" type="button" data-menu-button aria-expanded="false" aria-controls="side-nav" aria-label="Menu" hidden>
+      {{ icon('menu', 22) }}
+    </button>
+  </div>
+  <div class="sidebar-menu" id="side-nav">
+    <nav aria-label="Main">
+      <ul class="side-links">
+        {{ link('home.index', 'Home', 'home', section == 'home') }}
+        {{ link('review.index', 'Review', 'review', section == 'review') }}
+        {{ link('tickets.index', 'Inbox', 'inbox', section == 'tickets') }}
+        {{ link('customers.index', 'Customers', 'customers', section == 'customers') }}
+        {{ link('articles.index', 'Help Articles', 'book', section == 'articles') }}
+        {{ link('lab.index', 'Lab', 'lab', section in ('lab', 'evals', 'search', 'replay')) }}
+        {{ link('insights.index', 'Insights', 'insights', section == 'insights') }}
+        {{ link('settings.index', 'Settings', 'settings', section == 'settings') }}
+      </ul>
+    </nav>
+    {% if g.user.is_demo %}{{ view_as_form('view-as', 'view-as') }}{% endif %}
+    <a class="sidebar-foot" href="{{ url_for('settings.index') }}">
+      {{ avatar(g.user) }}
+      <span class="who"><span>{{ g.user.name }}</span><small>{{ g.user.role_name }}{% if g.user.is_demo %} &middot; Demo{% endif %}</small></span>
+    </a>
+  </div>
+</aside>

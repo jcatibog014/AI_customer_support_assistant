@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, empty, sample_tag %}
+{% from "_icons.html" import icon %}
+{% block title %}Customers - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {{ page_head('Customers') }}
+  <form class="filter-bar" method="get" action="{{ url_for('customers.index') }}" role="search">
+    <input type="search" name="q" value="{{ query }}" placeholder="Name, email or order number" aria-label="Find a customer">
+    <button class="button button-quiet" type="submit">{{ icon('search') }} Find</button>
+  </form>
+  {% if rows %}
+    <div class="card table-card">
+      <div class="table-wrap">
+        <table class="table customer-table">
+          <thead><tr><th>Name</th><th class="hide-small">Email</th><th class="hide-small">City</th><th class="num">Orders</th><th class="num">Open tickets</th></tr></thead>
+          <tbody>
+            {% for customer in rows %}
+              <tr>
+                <td><a class="row-title" href="{{ url_for('customers.show', customer_id=customer.id) }}">{{ customer.name }}</a>{% if customer.is_sample %} {{ sample_tag() }}{% endif %}</td>
+                <td class="muted hide-small">{{ customer.email }}</td>
+                <td class="hide-small">{{ customer.city or '—' }}</td>
+                <td class="num">{{ customer.orders|length }}</td>
+                <td class="num">{{ open_tickets.get(customer.id, 0) or '—' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% elif query %}
+    {{ empty('Nothing Found', 'No customer matches.') }}
+  {% else %}
+    {{ empty('No Customers Yet', "The shop's customers and orders appear here, for Pen Pal's tools to look up.") }}
+  {% endif %}
+{% endblock %}

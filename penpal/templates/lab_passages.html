@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf %}
+{% from "_icons.html" import icon %}
+{% block title %}Find Passages - {{ APP_NAME }}{% endblock %}
+{% block content %}
+  {{ page_head('Find Passages', back=url_for('lab.index'), back_label='Lab') }}
+  <form class="card search-form" method="get" action="{{ url_for('lab.passages') }}" role="search">
+    <label class="field search-query"><span class="field-label">A customer's question</span>
+      <input type="search" name="q" value="{{ query }}" placeholder="Type a customer's question" maxlength="500" required></label>
+    <fieldset class="segmented">
+      <legend class="field-label">Search by</legend>
+      {% for value, name in modes.items() %}
+        <label title="{{ mode_notes[value] }}"><input type="radio" name="mode" value="{{ value }}"{% if value == mode %} checked{% endif %}><span>{{ name }}</span></label>
+      {% endfor %}
+    </fieldset>
+    <label class="field search-k"><span class="field-label">Passages</span>
+      <select name="k">{% for n in top_ks %}<option value="{{ n }}"{% if n == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    <button class="button search-go" type="submit">{{ icon('search') }} Search</button>
+  </form>
+
+  <p class="index-line muted">
+    <span>{{ plural(status.articles, 'article') }} &middot; {{ plural(status.passages, 'passage') }} &middot; {{ status.label }}{% if status.waiting %} &middot; <strong>{{ status.waiting }} waiting for a vector</strong>{% endif %}</span>
+    {% if status.waiting and can.can_edit_articles(g.user) %}
+      <form method="post" action="{{ url_for('lab.embed_waiting') }}">{{ csrf() }}<button class="link-button" type="submit">Embed the waiting passages</button></form>
+    {% endif %}
+  </p>
+
+  {% if problem %}
+    <p class="note note-danger">{{ icon('alert') }} <span>{{ problem }}</span></p>
+  {% elif result %}
+    {% if example %}<p class="note note-info">{{ icon('info') }} <span>An example search. Type a customer's question above to try your own.</span></p>{% endif %}
+    {% if result.weak %}
+      <p class="note note-warn">{{ icon('alert') }} <span><strong>A weak match.</strong>
+        {% if result.best is not none %}The closest passage in meaning scores {{ '%.2f'|format(result.best) }}, under the floor of {{ '%.2f'|format(result.floor) }} for {{ status.label }}.{% else %}Too few of the question's words are in any passage.{% endif %}
+        In a draft, Pen Pal says no article answers this, and flags the ticket for a person.</span></p>
+    {% endif %}
+    {% if result.hits %}
+      <ol class="passage-list">
+        {% for hit in result.hits %}
+          <li class="card passage">
+            <div class="passage-head">
+              <span class="passage-rank" aria-label="Rank">{{ hit.rank }}</span>
+              <div class="passage-title">
+                <a href="{{ url_for('articles.show', article_id=hit.article.id) }}">{{ hit.article.title }}</a>
+                {% if hit.chunk.heading %}<span class="muted"> &rsaquo; {{ hit.chunk.heading }}</span>{% endif %}
+              </div>
+              <code class="source-key" title="The source Pen Pal gives Claude">{{ hit.chunk.source }}</code>
+            </div>
+            <p class="passage-text">{{ highlight(hit.chunk.text, result.query_terms) }}</p>
+            <dl class="scores">
+              <div><dt>Meaning</dt><dd>{% if hit.vector is not none %}{{ '%.3f'|format(hit.vector) }}{% if hit.vector_rank %} <span class="muted">#{{ hit.vector_rank }}</span>{% endif %}{% else %}&mdash;{% endif %}</dd></div>
+              <div><dt>Words (BM25)</dt><dd>{% if hit.keyword is not none %}{{ '%.2f'|format(hit.keyword) }} <span class="muted">#{{ hit.keyword_rank }}</span>{% else %}&mdash;{% endif %}</dd></div>
+              <div><dt>Fused (RRF)</dt><dd>{% if hit.fused is not none %}{{ '%.4f'|format(hit.fused) }}{% else %}&mdash;{% endif %}</dd></div>
+            </dl>
+          </li>
+        {% endfor %}
+      </ol>
+      <p class="muted small timings">Took {{ result.timings.total }} ms:
+        {% for step, ms in result.timings.items() if step != 'total' %}{{ step }} {{ ms }}{{ ',' if not loop.last }} {% endfor %}
+        {% if result.cost_micros %}&middot; cost {{ result.cost_micros|dollars }}{% endif %}</p>
+    {% else %}
+      <p class="muted">No passage shares anything with this question.</p>
+    {% endif %}
+  {% endif %}
+{% endblock %}

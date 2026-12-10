@@ -11,7 +11,7 @@ This is a learning project. It practises four skills:
 - **Human oversight:** a person approves every reply and every refund.
 - **Evaluation:** the Lab tests how good the drafts are.
 
-> Pen Pal is being built in 11 stages. This README shows what is built so far. The plan is in [docs/PLAN.md](docs/PLAN.md).
+> Pen Pal was built in 11 stages. The plan, and where the build differs from it, is in [docs/PLAN.md](docs/PLAN.md).
 
 ![The login page](docs/screenshots/login.png)
 
@@ -318,6 +318,12 @@ python -m venv .venv
 
 `.venv\Scripts\flask --app penpal eval run --set core` runs the Core test set on a throwaway demo desk and prints every case. Add `--practice` to run it free, and `--judge` to ask the judge too.
 
+## Put It Online
+
+Pen Pal runs on **Render** (the web server) and **Neon** (the database), both on free plans. `render.yaml` tells Render how to build and start it. The steps, from the keys to your Admin login and your first ticket, are in [docs/DEPLOY.md](docs/DEPLOY.md).
+
+On the live site Claude needs an API key (`ANTHROPIC_API_KEY`), and the money limits are set in Render: `DAILY_CAP_CENTS` for the whole site, and `USER_DRAFTS_PER_DAY` and `DEMO_DRAFTS_PER_DAY` for each person.
+
 ## Tools
 
 | Tool | What it does here |
@@ -327,7 +333,8 @@ python -m venv .venv
 | Claude (Anthropic API) | Reads questions, calls tools, writes drafts |
 | Voyage AI | Turns help articles into numbers, to find the right parts |
 | cryptography | Keeps the mailbox's app password and the Ticket Tock key encrypted |
-| pytest | The tests (291 of them) |
+| Render, Neon | The live site and its PostgreSQL database |
+| pytest | The tests (298 of them) |
 
 ## Tests
 

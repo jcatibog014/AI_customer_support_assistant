@@ -1,8 +1,8 @@
 {# Line icons, drawn here so no icon font or outside file is needed. #}
 
-{# The app's mark: a red fountain-pen nib writing on an envelope, with a small green check (a person signed it).
-   static/icons/logo.svg is drawn by hand; docs/make_icons.py makes the PNG icons from it. It is an <img>
-   so the browser caches it once. #}
+{# The app's mark: a red fountain pen with a gold nib, writing on a cream envelope.
+   static/icons/logo.svg is the owner's drawing (docs/logo/pen-pal-logo-source.svg) made square;
+   docs/make_icons.py makes the PNG icons from it. It is an <img> so the browser caches it once. #}
 {% macro logo(size=34) %}
   <img class="logo-mark" src="{{ url_for('static', filename='icons/logo.svg') }}" width="{{ size }}" height="{{ size }}" alt="">
 {% endmacro %}
